@@ -1,0 +1,523 @@
+% Самостоятельный отчёт: последовательная версия и OpenMP.
+% Сборка из каталога texs (два запуска для оглавления и ссылок):
+% pdflatex openmp.tex
+% pdflatex openmp.tex
+% Данные, таблицы и рисунки: ../results/openmp/.
+% Пересоздание результатов из корня проекта:
+% .venv/bin/python build_results.py --strict
+\documentclass[a4paper,12pt]{article}
+
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,longtable,array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[left=20mm,right=20mm,top=20mm,bottom=20mm]{geometry}
+\usepackage[unicode,hidelinks]{hyperref}
+\graphicspath{{../results/openmp/figures/}}
+
+\lstset{
+    basicstyle=\small\ttfamily,
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    frame=single
+}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.15}
+
+% Поиск по «Заполнить» или \todo находит все незаполненные разделы.
+\newcommand{\todo}[1]{\textcolor{blue!60!black}{[Заполнить: #1]}}
+\newcommand{\pending}{\textemdash}
+
+\newcommand{\reportfigure}[3]{%
+    \begin{figure}[p]
+        \centering
+        \includegraphics[width=\linewidth]{#1.pdf}
+        \caption{#2}
+        \label{#3}
+    \end{figure}
+}
+
+\begin{document}
+
+\begin{titlepage}
+\begin{center}
+    \textbf{\large Московский государственный университет имени М.\,В.~Ломоносова}
+
+    \vspace{5mm}
+    \textbf{Факультет вычислительной математики и кибернетики}
+
+    \vspace{15mm}
+    Компьютерный практикум по курсу\par
+    «Суперкомпьютерное моделирование и технологии»
+
+    \vspace{30mm}
+    {\LARGE\bfseries Численное решение трёхмерного волнового уравнения\par}
+
+    \vspace{8mm}
+    {\large Последовательная реализация и реализация с использованием OpenMP\par}
+
+    \vspace{8mm}
+    Вариант 4
+\end{center}
+
+\vspace{20mm}
+\begin{flushright}
+    \textit{Работу выполнил:}\par
+    студент 628 группы\par
+    Званцов Матвей Юрьевич
+
+    \bigskip
+    \textit{Преподаватель:}\par
+    Попова Нина Николаевна
+
+    \bigskip
+    \textit{Дата подачи:}\par
+    28.10.2026
+\end{flushright}
+
+\vfill
+\begin{center}
+    Москва\par
+    2026 г.
+\end{center}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+\section{Математическая постановка задачи}
+
+Требуется численно решить трёхмерное волновое уравнение в прямоугольной
+области
+\[
+    \Omega=[0,L_x]\times[0,L_y]\times[0,L_z],\qquad 0<t\leq T_{\mathrm{fin}},
+\]
+\begin{equation}
+    \frac{\partial^2 u}{\partial t^2}
+    =\Delta u
+    =\frac{\partial^2 u}{\partial x^2}
+     +\frac{\partial^2 u}{\partial y^2}
+     +\frac{\partial^2 u}{\partial z^2}.
+    \label{eq:wave}
+\end{equation}
+Начальные условия имеют вид
+\begin{equation}
+    u(x,y,z,0)=\varphi(x,y,z),\qquad
+    \left.\frac{\partial u}{\partial t}\right|_{t=0}=0.
+    \label{eq:initial}
+\end{equation}
+
+В соответствии с вариантом 4 задания~\cite{task}, по оси $x$ заданы
+однородные условия первого рода, по осям $y$ и $z$ --- периодические:
+\begin{align}
+    u(0,y,z,t)&=u(L_x,y,z,t)=0, \label{eq:dirichlet}\\
+    u(x,0,z,t)&=u(x,L_y,z,t), &
+    u_y(x,0,z,t)&=u_y(x,L_y,z,t), \label{eq:periodic-y}\\
+    u(x,y,0,t)&=u(x,y,L_z,t), &
+    u_z(x,y,0,t)&=u_z(x,y,L_z,t). \label{eq:periodic-z}
+\end{align}
+
+Аналитическое решение для проверки вычислений:
+\begin{equation}
+\begin{gathered}
+    u_{\mathrm{an}}(x,y,z,t)=
+    \sin\frac{3\pi x}{L_x}\,
+    \sin\frac{2\pi y}{L_y}\,
+    \sin\frac{2\pi z}{L_z}\,
+    \cos(\omega t+4\pi),\\
+    \omega=\pi\sqrt{\frac{9}{L_x^2}+\frac{4}{L_y^2}+\frac{4}{L_z^2}}.
+\end{gathered}
+    \label{eq:analytical}
+\end{equation}
+Следовательно,
+\[
+    \varphi(x,y,z)=
+    \sin\frac{3\pi x}{L_x}\,
+    \sin\frac{2\pi y}{L_y}\,
+    \sin\frac{2\pi z}{L_z}.
+\]
+Рассматриваются две геометрии: $L_x=L_y=L_z=1$ и $L_x=L_y=L_z=\pi$.
+Цель работы --- реализовать последовательный расчёт и расчёт с OpenMP,
+проверить погрешность и исследовать зависимость времени и ускорения
+от размера сетки и числа потоков.
+
+\section{Численный метод решения}
+
+\subsection{Пространственная и временная сетки}
+
+На каждой оси вводится $N$ интервалов:
+\[
+\begin{gathered}
+    x_i=ih_x,\quad y_j=jh_y,\quad z_k=kh_z,\qquad i,j,k=0,\ldots,N,\\
+    h_x=\frac{L_x}{N},\qquad h_y=\frac{L_y}{N},\qquad h_z=\frac{L_z}{N}.
+\end{gathered}
+\]
+Обозначим через $u^n_{ijk}$ численное решение в момент $t_n=n\tau$,
+где $n=0,\ldots,K$ и $T_{\mathrm{fin}}=K\tau$.
+В программе хранятся $(N+1)^3$ узлов, включая граничные.
+По периодическим осям узел с индексом $N$ дублирует узел с индексом $0$;
+уникальных узлов на каждой такой оси $N$.
+
+\subsection{Разностная схема}
+
+Используется семиточечный разностный оператор Лапласа:
+\begin{equation}
+\begin{split}
+    (\Delta_h u^n)_{ijk}={}&
+    \frac{u^n_{i-1,j,k}-2u^n_{ijk}+u^n_{i+1,j,k}}{h_x^2}\\
+    &+\frac{u^n_{i,j-1,k}-2u^n_{ijk}+u^n_{i,j+1,k}}{h_y^2}
+    +\frac{u^n_{i,j,k-1}-2u^n_{ijk}+u^n_{i,j,k+1}}{h_z^2}.
+\end{split}
+\label{eq:laplacian}
+\end{equation}
+Начальный слой задаётся условием
+\begin{equation}
+    u^0_{ijk}=\varphi(x_i,y_j,z_k).
+    \label{eq:zero-layer}
+\end{equation}
+С учётом нулевой начальной скорости первый слой вычисляется по формуле
+\begin{equation}
+    u^1_{ijk}=u^0_{ijk}+\frac{\tau^2}{2}(\Delta_h u^0)_{ijk}.
+    \label{eq:first-layer}
+\end{equation}
+Последующие слои определяются явной схемой
+\begin{equation}
+    u^{n+1}_{ijk}=2u^n_{ijk}-u^{n-1}_{ijk}
+                   +\tau^2(\Delta_h u^n)_{ijk},\qquad n=1,\ldots,K-1.
+    \label{eq:next-layer}
+\end{equation}
+
+\subsection{Обработка границ}
+
+На плоскостях $i=0$ и $i=N$ решение равно нулю.
+По периодическим направлениям используются равенства
+\[
+    u^n_{i,N,k}=u^n_{i,0,k},\qquad
+    u^n_{i,j,N}=u^n_{i,j,0}.
+\]
+При вычислении оператора в узле $j=0$ его соседом слева является $j=N-1$;
+аналогично для $k=0$ используется $k=N-1$.
+Граничные копии нового слоя заполняются после соответствующих узлов
+с нулевыми индексами.
+
+\section{Программная реализация}
+
+\subsection{Общие структуры данных и функции}
+
+Исходные файлы: \path{sequential_solver.cpp} и \path{openmp_solver.cpp}.
+Обе версии написаны на C++11 и используют одинаковую разностную схему,
+формат аргументов и формат результатов.
+Параметр \texttt{--dims-pi} переключает длины сторон с $1$ на $\pi$.
+
+\begin{description}
+    \item[\texttt{Configuration}] хранит $N$, $K$, $\tau$, геометрию,
+        уровень логирования и путь выходного JSON-файла.
+    \item[\texttt{Grid}] хранит слой в непрерывном массиве типа \texttt{double}.
+        Индекс узла равен $i(N+1)^2+j(N+1)+k$; направление $k$ соответствует
+        соседним элементам массива.
+    \item[\texttt{UNumerical}] хранит три слоя: \texttt{prev}, \texttt{cur}
+        и \texttt{next}. Методы \texttt{calc\_zero\_step},
+        \texttt{calc\_first\_step} и \texttt{calc\_next\_step} вычисляют
+        начальный, первый и очередной слои соответственно.
+    \item[\texttt{UAnalytical}] вычисляет решение~\eqref{eq:analytical}
+        с предварительным вычислением пространственных и временного множителей.
+    \item[\texttt{StepMetrics}] хранит номер слоя, время его вычисления,
+        максимальную ошибку, MAE и RMSE.
+\end{description}
+
+После вычисления очередного слоя метод \texttt{swap\_grids} переставляет
+указатели трёх массива без копирования их содержимого.
+
+\subsection{Последовательная версия}
+
+Каждый слой обходится тремя вложенными циклами в порядке $i$, $j$, $k$.
+При вычислении нового значения используются предыдущие временные слои.
+Копирование периодических границ использует уже рассчитанные значения
+текущего нового слоя. После смены буферов выполняется отдельный обход
+сетки для подсчёта погрешности.
+
+\subsection{Реализация с использованием OpenMP}
+
+В текущей реализации директива \texttt{parallel for} добавлена к внешнему
+циклу по $i$ при вычислении нулевого, первого и последующих слоёв:
+\begin{lstlisting}[language=C++]
+#pragma omp parallel for
+for (size_t i = 0; i <= next.n(); i++)
+    for (size_t j = 0; j <= next.n(); j++)
+        for (size_t k = 0; k <= next.n(); k++) {
+            calc_next_u(i, j, k);
+        }
+\end{lstlisting}
+Итерации по $i$ распределяются между потоками.
+Внутренние циклы остаются последовательными; значения периодических
+границ и их источники принадлежат одному и тому же значению $i$.
+Разные потоки записывают разные элементы массива нового слоя.
+Неявный барьер в конце параллельного цикла завершает вычисление слоя
+до перестановки указателей и перехода к следующему шагу.
+
+Подсчёт метрик также распараллелен. Максимум ошибки и суммы вычисляются
+с помощью редукций:
+\begin{lstlisting}[language=C++]
+#pragma omp parallel for \
+    reduction(max: max_error) \
+    reduction(+: abs_error_sum, squared_error_sum)
+\end{lstlisting}
+Редукция создаёт частичные результаты потоков и объединяет их после
+обхода сетки.
+Число потоков задаётся переменной \texttt{OMP\_NUM\_THREADS}.
+
+\section{Методика экспериментов}
+
+\subsection{Вычислительная система и сборка}
+
+Эксперименты выполнены 28 октября 2026 года на IBM Polus, узел
+\texttt{polus-c3-ib.bmc.hpc.cs.msu.ru}.
+
+Сборка из корня репозитория:
+\begin{lstlisting}[language=bash]
+make sequential openmp
+\end{lstlisting}
+По умолчанию \texttt{Makefile} использует следующие команды:
+\begin{lstlisting}[language=bash]
+g++ -O3 -std=c++11 -Wall -Wextra -Wpedantic sequential_solver.cpp -o sequential
+g++ -O3 -std=c++11 -Wall -Wextra -Wpedantic -fopenmp openmp_solver.cpp -o openmp
+\end{lstlisting}
+
+\subsection{Параметры и порядок запусков}
+
+В скриптах \path{run_sequential.py} и \path{run_openmp.py} задана
+следующая серия экспериментов:
+\begin{itemize}
+    \item $N\in\{32,64,128,256,512\}$;
+    \item $K=20$, $\tau=0.001$, $T_{\mathrm{fin}}=0.02$;
+    \item $L_x=L_y=L_z=L$, где $L\in\{1,\pi\}$;
+    \item последовательная версия: один поток и одно ядро;
+    \item OpenMP: $p=1,2,\ldots,40$ потоков;
+    \item пять повторов каждого сочетания параметров.
+\end{itemize}
+
+Для OpenMP скрипт запрашивает $C=\lceil p/2\rceil$ ядер через
+\texttt{affinity[core(C)]}; это задаёт соотношение не более двух потоков
+на запрошенное ядро.
+Каждое задание LSF последовательно выполняет пять повторов;
+лимит времени \texttt{0:30} относится ко всему заданию.
+Всего предусмотрено 10 последовательных и 400 OpenMP-заданий,
+то есть 50 и 2000 отдельных запусков, соответственно.
+
+Пример локального запуска для области со сторонами $1$:
+\begin{lstlisting}[language=bash]
+./sequential --n 128 --steps 20 --tau 0.001 \
+    --json-outputfile /tmp/sequential-128.json --log-level WARNING
+OMP_NUM_THREADS=8 ./openmp \
+    --n 128 --steps 20 --tau 0.001 \
+    --json-outputfile /tmp/openmp-128-8.json --log-level WARNING
+\end{lstlisting}
+Для области со сторонами $\pi$ добавляется флаг \texttt{\-\-dims-pi}.
+Отправка полной серии заданий на Polus:
+\begin{lstlisting}[language=bash]
+python3 run_sequential.py
+python3 run_openmp.py
+\end{lstlisting}
+Скрипты загружают окружение \path{/polusfs/setenv/setup.SMPI},
+отправляют задания через \texttt{bsub} и запускают обе версии через
+\path{/polusfs/lsf/openmp/launchOpenMP.py}.
+
+Каждый повтор сохраняет отдельный JSON-файл в \path{metrics/polus/}.
+Например, \path{polus-128-4-8-openmp-dims_pi1-run5.json}
+соответствует $N=128$, $C=4$, $p=8$, $L=\pi$, пятому повтору.
+Логи заданий сохраняются в \path{metrics/polus/logs/}.
+
+\subsection{Измерение времени, ускорения и эффективности}
+
+Поле \texttt{time} в JSON содержит длительность вычисления отдельного
+слоя, измеренную через \texttt{std::chrono::steady\_clock}.
+Оно не включает подсчёт метрик, перестановку буферов и запись JSON.
+Подготовка аналитического решения и основное выделение памяти также
+выполняются вне этого таймера.
+Таким образом, ниже оценивается время вычисления слоёв, а не полное
+время работы процесса.
+
+Для каждого повтора $r$ время расчёта определяется как
+\[
+    t^{(r)}=\sum_{n=0}^{K}t_n^{(r)},\qquad
+    t=\operatorname{median}_{r=1,\ldots,5} t^{(r)}.
+\]
+В сумму включаются начальный слой и $K=20$ шагов по времени;
+в JSON ожидается 21 запись. Медиана берётся после суммирования
+времён слоёв каждого повтора.
+
+Основное ускорение определяется относительно отдельной последовательной
+версии при тех же $N$, $L$, $K$ и $\tau$:
+\begin{equation}
+    S_{\mathrm{seq}}(N,L,p)=
+    \frac{t_{\mathrm{seq}}(N,L)}{t_{\mathrm{omp}}(N,L,p)},\qquad
+    E_{\mathrm{seq}}(N,L,p)=\frac{S_{\mathrm{seq}}(N,L,p)}{p}.
+    \label{eq:speedup}
+\end{equation}
+Дополнительно для оценки масштабирования OpenMP используется
+\[
+    S_{\mathrm{omp}}(N,L,p)=
+    \frac{t_{\mathrm{omp}}(N,L,1)}{t_{\mathrm{omp}}(N,L,p)}.
+\]
+Значение $E_{\mathrm{seq}}$ приводится как доля единицы.
+
+\subsection{Оценка погрешности и проверка корректности}
+
+Погрешность оценивается сравнением с решением~\eqref{eq:analytical}
+по всем $M=(N+1)^3$ хранимым узлам, включая граничные копии.
+Для $e^n_{ijk}=u^n_{ijk}-u_{\mathrm{an}}(x_i,y_j,z_k,t_n)$:
+\begin{align*}
+    \delta_n&=\max_{0\leq i,j,k\leq N}|e^n_{ijk}|,\\
+    \mathrm{MAE}_n&=\frac{1}{M}\sum_{i,j,k=0}^{N}|e^n_{ijk}|,\\
+    \mathrm{RMSE}_n&=\sqrt{\frac{1}{M}\sum_{i,j,k=0}^{N}(e^n_{ijk})^2}.
+\end{align*}
+Эти значения соответствуют полям \texttt{max\_error}, \texttt{mae}
+и \texttt{rmse}. В таблицах $\delta$ обозначает максимальную ошибку
+по всем слоям и пяти повторам:
+\[
+    \delta=\max_{r=1,\ldots,5}\max_{n=0,\ldots,K}\delta_n^{(r)}.
+\]
+Для MAE и RMSE последнего слоя также приводится максимум по повторам.
+
+\section{Результаты экспериментов}
+
+Обработка выполнена скриптами \path{analyze_results.py},
+\path{plot_results.py} и \path{build_results.py}.
+
+\subsection{Последовательная версия}
+
+\input{../results/openmp/tables/sequential-unit.tex}
+\input{../results/openmp/tables/sequential-pi.tex}
+
+\subsection{OpenMP: время, ускорение и эффективность}
+
+В таблицах~\ref{tab:auto-openmp-unit} и~\ref{tab:auto-openmp-pi}
+приведены опорные числа потоков. Полный набор $p=1,\ldots,40$
+доступен в CSV и используется в графиках.
+В каждой строке $N$ --- число интервалов по оси, $p$ --- число потоков,
+$C$ --- число запрошенных ядер; число хранимых узлов равно $(N+1)^3$.
+
+\input{../results/openmp/tables/openmp-unit.tex}
+\input{../results/openmp/tables/openmp-pi.tex}
+
+\subsection{Лучшие измеренные конфигурации}
+
+В таблице~\ref{tab:auto-best} для каждой пары $(N,L)$ выбрано число
+потоков с минимальной измеренной медианой времени. Выбор сделан по всей
+серии $p=1,\ldots,40$, включая значения, отсутствующие в опорных таблицах.
+Близкие значения времени могут различаться в пределах экспериментального
+шума, поэтому выбранное $p$ не следует считать универсальным оптимумом.
+
+\input{../results/openmp/tables/best.tex}
+
+\subsection{Графическое представление результатов}
+
+\reportfigure{time_size}
+    {Время вычисления при изменении размера сетки.}
+    {fig:time-size}
+\reportfigure{time_threads}
+    {Время вычисления при изменении числа потоков. Все повторы сохранены.}
+    {fig:time-threads}
+\reportfigure{speedup}
+    {Ускорение относительно отдельной последовательной версии.}
+    {fig:speedup}
+\reportfigure{omp_speedup}
+    {Ускорение относительно OpenMP с одним потоком.}
+    {fig:omp-speedup}
+\reportfigure{efficiency}
+    {Эффективность использования потоков относительно последовательной версии.}
+    {fig:efficiency}
+\reportfigure{speedup_heatmap}
+    {Карта ускорения с выделением лучших измеренных конфигураций.}
+    {fig:heatmap}
+\reportfigure{error_time}
+    {Ошибка на слоях $1,\ldots,K$. Физическое время показано в миллисекундах;
+    начальный слой с ошибкой порядка машинного округления исключён из рисунка.}
+    {fig:error-time}
+\reportfigure{error_size}
+    {Максимальная ошибка при изменении размера сетки и фиксированном $\tau$.}
+    {fig:error-size}
+\reportfigure{runtime_variability}
+    {Отношение максимального времени повтора к минимальному.
+    Линия $2$ используется как описательный ориентир для разброса.}
+    {fig:variability}
+
+\clearpage
+\section{Анализ полученных результатов}
+
+\subsection{Корректность и погрешность}
+
+Для всех размеров сетки, обеих геометрий и чисел потоков
+$p=1,\ldots,40$ сохранённые значения \texttt{max\_error},
+\texttt{mae} и \texttt{rmse} совпадают с последовательными на каждом
+слое. Это подтверждает согласованность двух реализаций.
+
+При увеличении $N$ от 32 до 512 максимальная ошибка уменьшается
+с $1.76272\cdot10^{-4}$ до $2.28065\cdot10^{-7}$ для $L=1$
+и с $1.80827\cdot10^{-5}$ до $6.60146\cdot10^{-8}$ для $L=\pi$.
+
+\subsection{Время работы и масштабирование}
+
+Последовательное время при удвоении $N$ увеличивается примерно в восемь
+раз, что согласуется с затратами $O(KN^3)$ при фиксированном $K$.
+Для $L=1$ оно возрастает от $0.031826$~с при $N=32$ до $134.158209$~с
+при $N=512$; для $L=\pi$ --- от $0.031828$ до $132.487655$~с.
+
+Максимальные измеренные ускорения по мере роста $N$ составляют
+$11.38$, $20.99$, $25.09$, $28.17$ и $30.65$ для $L=1$;
+для $L=\pi$ --- $11.44$, $21.04$, $24.94$, $29.35$ и $29.93$.
+Числа потоков для этих конфигураций приведены
+в таблице~\ref{tab:auto-best}.
+Наибольшая сетка лучше использует доступный параллелизм: при $p=40$
+время составляет $4.377379$~с и $4.426255$~с, эффективность ---
+$76.6\%$ и $74.8\%$ для $L=1$ и $L=\pi$ соответственно.
+На малой сетке $N=32$ лучший результат достигается при $p=34$;
+дальнейшее увеличение числа потоков не уменьшает время.
+
+OpenMP с одним потоком сам по себе работает примерно в $1.20$ раза
+быстрее отдельной последовательной версии. Поэтому две базы ускорения
+существенно различаются: для $N=512$, $p=40$ значения
+$S_{\mathrm{omp}}$ составляют примерно $25.52$ и $24.97$,
+а $S_{\mathrm{seq}}$ --- $30.65$ и $29.93$.
+Данные не позволяют однозначно установить причину различия
+однопоточных времён двух исполняемых файлов.
+
+\subsection{Разброс измерений и влияние геометрии}
+
+В 16 из 410 конфигураций отношение максимального времени повтора
+к минимальному составляет не менее двух. Наиболее сильный разброс
+наблюдается при $N=64$, $L=\pi$, $p=26$: от $0.016721$ до $1.871218$~с,
+то есть примерно в $111.9$ раза.
+
+При одинаковых $N$, $K$ и числе потоков обе геометрии имеют одинаковое
+число сеточных узлов и одинаковую структуру вычислений.
+Основные зависимости времени и ускорения для $L=1$ и $L=\pi$ близки,
+при этом погрешность различается из-за различий математической задачи
+и пространственного шага.
+
+\section{Вывод}
+
+Исследованы последовательная реализация и реализация с OpenMP для
+варианта 4 трёхмерного волнового уравнения. Обработаны 2050 запусков
+на IBM Polus, охватывающих пять размеров сетки, две геометрии
+и числа потоков от 1 до 40.
+Сохранённые метрики погрешности двух версий совпадают на каждом слое.
+На сетке $N=512$ при 40 потоках достигнуто ускорение $30.65$ для $L=1$
+и $29.93$ для $L=\pi$ относительно отдельной последовательной программы.
+
+Масштабирование улучшается с увеличением размера сетки.
+
+\begin{thebibliography}{9}
+    \bibitem{task}
+    Задание по курсу «Суперкомпьютерное моделирование и технологии».
+    Сентябрь--декабрь 2026. Файл \path{task2.pdf}, вариант 4,
+    разделы 2--6.
+\end{thebibliography}
+
+\end{document}

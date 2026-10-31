@@ -1,2 +1,8 @@
 __pycache__/
 *.py[cod]
+.venv/
+results/**/.matplotlib/
+metrics
+polus
+results
+*.zip

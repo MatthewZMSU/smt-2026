@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <iomanip>
@@ -20,11 +19,13 @@ struct Parameters {
 };
 
 int integer(const std::string& s) {
-    int value;
-    const auto result = std::from_chars(s.data(), s.data() + s.size(), value);
-    if (result.ec != std::errc{} || result.ptr != s.data() + s.size())
+    const std::size_t first_digit = !s.empty() && s[0] == '-' ? 1 : 0;
+    if (s.size() == first_digit || s.find_first_not_of("0123456789", first_digit) != std::string::npos)
         throw std::runtime_error("Invalid integer: " + s);
-    return value;
+    const long long value = std::stoll(s);
+    if (value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max())
+        throw std::runtime_error("Invalid integer: " + s);
+    return static_cast<int>(value);
 }
 
 double positive(const std::string& s) {
@@ -81,8 +82,8 @@ void solve(const Parameters& p) {
         cfl += weights[a];
     }
     if (cfl > 1) throw std::runtime_error("CFL condition violated: dt^2 * sum(1/h^2) > 1");
-    const double omega = std::hypot(3 * pi / p.lengths[0],
-                                  2 * pi / p.lengths[1], 2 * pi / p.lengths[2]);
+    const double omega = std::hypot(std::hypot(3 * pi / p.lengths[0],
+                                             2 * pi / p.lengths[1]), 2 * pi / p.lengths[2]);
     if (!std::isfinite(omega) || !std::isfinite(omega * (p.steps * p.dt)))
         throw std::runtime_error("Analytical frequency or phase overflow");
     auto index = [side](int i, int j, int k) {

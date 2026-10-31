@@ -1,0 +1,717 @@
+\documentclass{article}
+
+\usepackage[T2A]{fontenc}
+\usepackage{diagbox}
+\usepackage{graphicx} % Required for inserting images
+\usepackage[english, russian]{babel}
+\usepackage{amsmath}
+\usepackage{minted}
+\usepackage{multirow}
+\usepackage{booktabs}
+
+\usepackage{geometry}
+\geometry{
+a4paper,
+left=5mm,
+top=10mm,
+right=5mm,
+bottom=20mm,
+}
+
+
+\begin{document}
+
+\begin{center}
+\textbf{\fontsize{14}{\baselineskip}\selectfont Московский государственный университет имени М. В. Ломоносова}
+
+\vspace{5mm}
+
+\textbf{\fontsize{12}{\baselineskip}\selectfont Факультет вычислительной математики и кибернетики}
+
+
+\vspace{15mm}
+
+\text{\fontsize{12}{\baselineskip}\selectfont Компьютерный практимум по курсу
+«Параллельные вычисления»}
+
+
+\vspace{50mm}
+
+\textbf{\fontsize{20}{\baselineskip}\selectfont Многопоточная реализация операций с сеточными
+данными на неструктурированной смешанной сетке, решение СЛАУ}
+
+\vspace{10mm}
+
+\text{\fontsize{12}{\baselineskip}\selectfont Вариант А2}
+\end{center}
+
+\begin{flushright}
+
+\vspace{60mm}
+
+\textit{\text{\fontsize{14}{\baselineskip}\selectfont Работу выполнил}} \par
+\textit{\text{\fontsize{14}{\baselineskip}\selectfont студент 528й группы}} \par
+\textit{\text{\fontsize{14}{\baselineskip}\selectfont Званцов Матвей Юрьевич}}
+
+\bigskip
+
+\textit{\text{\fontsize{14}{\baselineskip}\selectfont Преподаватель:}} \par
+\textit{\text{\fontsize{14}{\baselineskip}\selectfont Жуков Константин Андреевич}}
+
+\bigskip
+
+\textit{\text{\fontsize{14}{\baselineskip}\selectfont Дата подачи:}} \par
+\textit{\text{\fontsize{14}{\baselineskip}\selectfont 27.10.2025}}
+
+\end{flushright}
+
+\vfill
+
+\begin{center}
+Москва \par 2025 г.
+\end{center}
+
+
+\newpage
+\tableofcontents
+
+\newpage
+
+\section{Описание задания и программной реализации}
+
+В данном разделе описываются выполненное задание и детали программной реализации.
+
+\subsection{Краткое описание задания}
+
+В задании необходимо сформировать разреженную матрицу с псевдо-случайными числами по портрету матрицы смежности для графа с вершинами в узлах сетки.
+Далее, требуется решить полученную систему линейных алгебраических уравнений (СЛАУ) с помощью метода сопряжённых градиентов.
+
+В качестве вводных параметров задания выступают числа:
+\begin{itemize}
+    \item $Nx$ -- количество клеток сетки по горизонтали;
+    \item $Ny$ -- количество клеток сетки по вертикали;
+    \item $K1$ -- количество клеток без диагонального соединения;
+    \item $K2$ -- количество клеток с диагональным соединением.
+\end{itemize}
+
+Числа $K1$ и $K2$ задают количество подряд идущих клеток соответствующего типа.
+Ниже дан пример сетки для варианта А2, заданной параметрами $Nx=5,Ny=4,K1=3, K2=1$.
+
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+& & & \diagbox[width=1.0cm,height=1.5\line]{}{} & \\
+\hline
+& & \diagbox[width=1.0cm,height=1.5\line]{}{} & & \\
+\hline
+& \diagbox[width=1.0cm,height=1.5\line]{}{} & & & \\
+\hline
+\diagbox[width=1.0cm,height=1.5\line]{}{} & & & & \diagbox[width=1.0cm,height=1.5\line]{}{} \\
+\hline
+\end{tabular}
+
+В варианте А вершины графа -- это узлы сетки.
+Узлы сетки – это точки пересечения сеточных линий.
+Вершин в графе $N=(Nx+1)\times(Ny+1)$.
+Нумерация узлов точно такая же – слева направо, сверху вниз.
+
+Итак, этапы:
+\begin{enumerate}
+    \item На этапе 1 нужно сгенерировать "топологию" связей ячеек, то есть построить граф, и по нему сгенерировать портрет матрицы смежности. И дополнить этот портрет главной диагональю;
+    \item На этапе 2 происходит работа только с топологией, то есть с описанием связей между ячейками/объектами/вершинами графа в общем виде. Заполняются матрицы $A$ и $b$ -- числами, зависящими от позиции элемента, если сам элемент ненулевой (есть связь);
+    \item Решается СЛАУ $Ax=b$. Результатом выступает вектор решения, $L2$-норма невязки и число итераций.
+\end{enumerate}
+
+Каждый из этапов должен быть распараллелен средствами OpenMP.
+Необходимо произвести замеры времён работы каждого этапа и вспомогательных кёрнелов: $SpMV$, $dot$ и $axpy$.
+Запуски провести на суперкомпьютере Полюс.
+Получить зависимость скорости работы от размера входных данных и количества потоков.
+
+\subsection{Краткое описание программной реализации}
+
+В данном пункте описываются структуры данных и функции, использовавшиеся для решения поставленной задачи.
+
+\subsubsection{Вспомогательные функции}
+
+\begin{minted}{C}
+void help_print();  // Печатает помощь
+
+double double_parse(
+    const char *param_name,  // Имя аргумента
+    const int param_ind,  // Индекс аргумента
+    char **argv  // Аргументы
+);  // Парсит число в формате double
+
+size_t size_t_parse(const char *param_name, const int param_ind, char **argv);
+
+enum VERBOSITY_LEVELS verbosity_levels_parse(const char *param_name, const int param_ind, char **argv);
+
+const char * filename_parse(const char *param_name, const int param_ind, char **argv, enum VERBOSITY_LEVELS verbosity);
+
+ProgramArguments arg_parse(
+    int argc,  // Количество аргументов программы
+    char **argv
+);  // Парсит все аргументы программы и собирает в структуру ProgramArguments
+\end{minted}
+
+\subsubsection{Функции для генерации портрета}
+
+\begin{minted}{C}
+enum HAS_DIAGONAL has_diagonal(
+    const size_t n_x,  // Nx
+    const size_t n_y,  // Ny
+    const size_t k1,  // K1
+    const size_t k2,  // K2
+    const size_t y,  // Позиция по столбцам
+    const size_t x  // Позиция по строкам
+);  // Проверяет, имеет ли узел (x,y) диагональ направо-вниз
+
+void get_adjacent_nodes(
+    const size_t n_x,
+    const size_t n_y,
+    const size_t k1,
+    const size_t k2,
+    const size_t y,
+    const size_t x,
+    AdjacentNodes *adjacent_nodes  // Структура с количеством и списком соседних узлов
+);  // Заполняет структуру с соседними узлами к узлу (x,y), включая сам себя
+
+void generate_graph_csrmatrix(
+    // input
+    const size_t n_x,
+    const size_t n_y,
+    const size_t k1,
+    const size_t k2,
+    // output
+    ELLPACKMatrix *matrix  // Выходная матрица с выделенными JA, A, как указано в методическом пособии
+);  // Выделяет память для ELLPACK матрицы и заполняет её JA и значения
+\end{minted}
+
+\subsubsection{Функции для заполнения матриц}
+
+\begin{minted}{C}
+void fill_graph_csrmatrix_b(
+    ELLPACKMatrix *a,  // Матрица A
+    double *b  // Матрица (вектор) b
+);  // Заполняет матрицы значниями, как указано в методическом пособии
+\end{minted}
+
+\subsubsection{Функции для решения СЛАУ}
+
+\begin{minted}{C}
+void conjugate_gradient_solve(
+    // input
+    const ELLPACKMatrix *a,  // Матрица A
+    const double *b,  // Матрица b
+    const double eps,  // Критерий останова
+    const size_t maxit,  // Максимальное количество итераций
+    double *x,  // Вектор решения
+    size_t *n,  // Фактическое количество итераций алгоритма
+    double *res  // Выходная L2-норма невязки
+);  // Производит итерации метода сопряжённого градиента
+
+void axpy(
+    // input
+    const double alpha,
+    const double *x,
+    const double *y,
+    const size_t size,
+    // output
+    double *res
+);  // Делает операцию a*x+y
+
+double dot(
+    const size_t size,
+    const double *v1,
+    const double *v2
+);  // Скалярное произведение векторов
+
+double * spmv(
+    const ELLPACKMatrix *m,
+    const double *v
+);  // Умножение разреженной матрицы M на вектор v
+
+void inverse_m(
+    ELLPACKMatrix *m
+);  // Обращение значений массива m
+
+void alloc_fill_m(
+    // input
+    const ELLPACKMatrix *a,
+    // output
+    ELLPACKMatrix *m
+);  // Выделяет память и заполняет матрицу M, как в методическом пособии
+\end{minted}
+
+\section{Исследование производительности}
+
+В данном разделе описываются машины, на которых производились эксперименты, параметры компиляции, исследования по скорости выполнения и ускорению программы при различных входных данных.
+
+\subsection{Описание рабочих машин и запусков программы}
+
+Эксперименты проводились на суперкомпьютере Полюс со следующими характеристиками 1 вычислительного узла:
+\begin{itemize}
+    \item 256GB оперативной памяти;
+    \item 2 процессора IBM Power 8: 20 ядер, у каждого 8 потоков;
+    \item Пиковая пропускная способность на сокете -- 153.6 GB/s;
+    \item Пиковая пропускная способность на узле -- 307.2 GB/s;
+    \item Пиковая теоретическая производительность -- 580 GFLOPS.
+\end{itemize}
+
+Точка входа в программу -- функция $main$.
+Компиляция программы из исходников происходит следующим образом:
+\begin{minted}{shell}
+gcc -std=c99 main.c -O3 -o main -lm -fopenmp
+\end{minted}
+Запуск на суперкомпьютере Полюс происходил с помощью следующего скрипта:
+\begin{minted}{shell}
+source /polusfs/setenv/setup.SMPI
+#BSUB -J JOB_NAME
+#BSUB -W 0:30
+#BSUB -o out_%J.txt
+#BSUB -e a.out.%J.err
+#BSUB -m "polus-c3-ib"
+#BSUB -R "affinity[core(C)]"
+OMP_NUM_THREADS=T /polusfs/lsf/openmp/launchOpenMP.py ./main nx ny k1 k2 eps maxit T verbosity
+\end{minted}
+Здесь:
+\begin{itemize}
+    \item $nx$ -- размер сетки по горизонтали;
+    \item $ny$ -- размер сетки по горизонтали;
+    \item $k1$ -- количество ячеек без диагонали;
+    \item $k2$ -- количество ячеек с диагональю;
+    \item $eps$ -- критерий останова;
+    \item $maxit$ -- максимальное количество итераций алгоритма;
+    \item $T$ -- количество потоков;
+    \item $verbosity$ -- уровень "говорливости"  программы;
+    \item $C$ -- количество ядер процессора.
+\end{itemize}
+Причём $T=2C$, чтобы привязать к 1 ядру не более чем 2 потока.
+
+\subsection{Производительность экспериментов}
+
+Производились эксперименты со следующими ключевыми параметрами:
+\begin{itemize}
+    \item \{(nx,ny)\} = \{(10, 7), (100, 70), (500, 400), (1000,800), (5000, 4500), (10000, 9000)\}
+    \item \{T\} = \{1, 2, 4, 8, 16, 32\}
+    \item k1=7, k2=11
+    \item eps=0.001, maxit=500
+\end{itemize}
+
+Результаты экспериментов указаны в таблицах \ref{tab:polus_timing_gen}, \ref{tab:polus_timing_fill}, \ref{tab:polus_timing_solve}, \ref{tab:polus_timing_spmv}, \ref{tab:polus_timing_dot}, \ref{tab:polus_timing_axpy}.
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Время работы генерации портрета}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 8.500e-06 & 2.493e-04 & 5.789e-03 & 2.227e-02 & 6.078e-01 & 2.553e+00 \\
+& 2 & 3.550e-05 & 1.996e-04 & 4.110e-03 & 1.639e-02 & 4.578e-01 & 1.915e+00 \\
+& 4 & 8.480e-05 & 2.093e-04 & 2.198e-03 & 8.406e-03 & 2.307e-01 & 9.163e-01 \\
+& 8 & 1.472e-04 & 2.219e-04 & 1.279e-03 & 4.361e-03 & 1.169e-01 & 4.714e-01 \\
+& 16 & 3.233e-04 & 4.011e-04 & 9.090e-04 & 2.535e-03 & 6.001e-02 & 2.396e-01 \\
+& 32 & 6.250e-04 & 9.402e-04 & 1.119e-03 & 1.835e-03 & 3.558e-02 & 1.265e-01 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_timing_gen}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Время работы заполнения матриц}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 3.360e-05 & 2.268e-03 & 7.541e-02 & 3.006e-01 & 1.078e+01 & 6.129e+01 \\
+& 2 & 2.630e-05 & 1.379e-03 & 4.639e-02 & 1.847e-01 & 7.274e+00 & 3.729e+01 \\
+& 4 & 3.310e-05 & 7.090e-04 & 2.290e-02 & 9.162e-02 & 4.578e+00 & 1.948e+01 \\
+& 8 & 4.200e-05 & 3.925e-04 & 1.183e-02 & 4.644e-02 & 2.294e+00 & 9.740e+00 \\
+& 16 & 3.680e-05 & 2.231e-04 & 6.076e-03 & 2.335e-02 & 1.150e+00 & 4.875e+00 \\
+& 32 & 4.730e-05 & 1.546e-04 & 3.165e-03 & 1.199e-02 & 5.949e-01 & 2.521e+00 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_timing_fill}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Время работы решающего алгоритма}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 1.061e-04 & 4.700e-03 & 1.514e-01 & 6.859e-01 & 2.553e+01 & 9.353e+01 \\
+& 2 & 1.234e-04 & 3.229e-03 & 1.041e-01 & 4.714e-01 & 1.741e+01 & 6.553e+01 \\
+& 4 & 2.117e-04 & 1.907e-03 & 5.408e-02 & 2.440e-01 & 8.810e+00 & 3.424e+01 \\
+& 8 & 3.163e-04 & 1.507e-03 & 3.250e-02 & 1.452e-01 & 4.875e+00 & 1.916e+01 \\
+& 16 & 5.487e-04 & 1.766e-03 & 2.359e-02 & 9.657e-02 & 3.092e+00 & 1.180e+01 \\
+& 32 & 1.206e-03 & 3.709e-03 & 2.241e-02 & 7.724e-02 & 1.974e+00 & 7.390e+00 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_timing_solve}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Время работы кёрнела SpMV}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 4.390e-05 & 3.176e-03 & 1.022e-01 & 4.613e-01 & 1.680e+01 & 6.205e+01 \\
+& 2 & 3.970e-05 & 2.102e-03 & 6.844e-02 & 3.069e-01 & 1.109e+01 & 4.230e+01 \\
+& 4 & 5.500e-05 & 1.162e-03 & 3.555e-02 & 1.598e-01 & 5.558e+00 & 2.160e+01 \\
+& 8 & 7.580e-05 & 7.648e-04 & 2.111e-02 & 9.166e-02 & 2.832e+00 & 1.121e+01 \\
+& 16 & 1.284e-04 & 6.236e-04 & 1.436e-02 & 5.571e-02 & 1.496e+00 & 5.801e+00 \\
+& 32 & 2.516e-04 & 9.314e-04 & 1.195e-02 & 4.862e-02 & 8.172e-01 & 3.108e+00 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_timing_spmv}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Время работы кёрнела dot}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 1.440e-05 & 3.121e-04 & 9.684e-03 & 4.388e-02 & 1.548e+00 & 5.705e+00 \\
+& 2 & 2.020e-05 & 1.747e-04 & 5.092e-03 & 2.383e-02 & 8.431e-01 & 3.412e+00 \\
+& 4 & 4.330e-05 & 1.215e-04 & 2.559e-03 & 1.168e-02 & 4.228e-01 & 1.788e+00 \\
+& 8 & 7.700e-05 & 1.615e-04 & 1.401e-03 & 6.179e-03 & 2.561e-01 & 1.066e+00 \\
+& 16 & 1.519e-04 & 3.161e-04 & 9.592e-04 & 3.504e-03 & 2.149e-01 & 8.131e-01 \\
+& 32 & 3.739e-04 & 8.538e-04 & 1.297e-03 & 2.359e-03 & 1.594e-01 & 6.072e-01 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_timing_dot}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Время работы кёрнела axpy}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 1.890e-05 & 2.445e-04 & 7.976e-03 & 3.838e-02 & 1.337e+00 & 5.061e+00 \\
+& 2 & 2.790e-05 & 2.152e-04 & 6.241e-03 & 3.013e-02 & 1.233e+00 & 3.869e+00 \\
+& 4 & 5.210e-05 & 1.491e-04 & 3.227e-03 & 1.509e-02 & 6.903e-01 & 2.142e+00 \\
+& 8 & 8.390e-05 & 1.422e-04 & 1.745e-03 & 7.795e-03 & 4.964e-01 & 1.579e+00 \\
+& 16 & 1.981e-04 & 2.333e-04 & 1.357e-03 & 4.785e-03 & 3.395e-01 & 1.310e+00 \\
+& 32 & 4.560e-04 & 5.463e-04 & 1.868e-03 & 4.230e-03 & 2.847e-01 & 1.032e+00 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_timing_axpy}
+\end{table}
+
+\subsection{Ускорение экспериментов}
+
+Таблицы с ускорением получены, деля первую строчку предыдущих таблиц на все.
+Результаты в таблицах \ref{tab:polus_accelerating_solve}, \ref{tab:polus_accelerating_spmv}, \ref{tab:polus_accelerating_dot}, \ref{tab:polus_accelerating_axpy}.
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Ускорение работы решающего алгоритма}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 1.0 & 1.0 & 1.0 & 1.0 & 1.0 & 1.0 \\
+& 2 & 0.887 & 1.35 & 1.49 & 1.42 & 1.42 & 1.39 \\
+& 4 & 0.538 & 2.2 & 2.75 & 2.64 & 2.74 & 2.64 \\
+& 8 & 0.339 & 3.02 & 4.71 & 4.37 & 4.9 & 4.75 \\
+& 16 & 0.151 & 2.42 & 6.47 & 5.76 & 7.89 & 6.94 \\
+& 32 & 0.0267 & 1.58 & 6.47 & 8.67 & 11.7 & 11.1 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_accelerating_solve}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Ускорение работы кёрнела spmv}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 1.0 & 1.0 & 1.0 & 1.0 & 1.0 & 1.0 \\
+& 2 & 1.03 & 1.17 & 1.29 & 1.2 & 1.24 & 1.15 \\
+& 4 & 0.69 & 1.96 & 2.33 & 2.18 & 2.43 & 2.21 \\
+& 8 & 0.436 & 3.03 & 3.88 & 3.37 & 4.56 & 4.17 \\
+& 16 & 0.207 & 2.99 & 5.21 & 4.12 & 7.28 & 6.46 \\
+& 32 & 0.077 & 2.35 & 5.49 & 6.29 & 12.1 & 11.6 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_accelerating_spmv}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Ускорение работы кёрнела dot}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 1.0 & 1.0 & 1.0 & 1.0 & 1.0 & 1.0 \\
+& 2 & 0.73 & 1.77 & 1.88 & 1.84 & 1.68 & 1.8 \\
+& 4 & 0.372 & 2.51 & 3.78 & 3.59 & 3.18 & 3.34 \\
+& 8 & 0.196 & 2.6 & 6.95 & 6.82 & 5.07 & 5.62 \\
+& 16 & 0.0797 & 1.48 & 10.1 & 12.2 & 7.3 & 7.07 \\
+& 32 & 0.0278 & 0.659 & 7.64 & 18.1 & 8.96 & 9.48 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_accelerating_dot}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Ускорение работы кёрнела axpy}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc @{}}
+        \toprule
+         & & \multicolumn{6}{c}{N} \\
+         \cline{3-8}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 1.860e-05 & 2.493e-04 & 7.851e-03 & 3.849e-02 & 1.458e+00 & 5.147e+00 \\
+& 2 & 2.830e-05 & 2.116e-04 & 6.118e-03 & 3.027e-02 & 1.119e+00 & 4.240e+00 \\
+& 4 & 5.960e-05 & 1.509e-04 & 3.115e-03 & 1.428e-02 & 5.714e-01 & 2.323e+00 \\
+& 8 & 8.660e-05 & 2.072e-04 & 1.750e-03 & 7.420e-03 & 4.153e-01 & 1.635e+00 \\
+& 16 & 1.500e-04 & 4.004e-04 & 1.327e-03 & 4.778e-03 & 3.432e-01 & 1.317e+00 \\
+& 32 & 3.326e-04 & 1.096e-03 & 1.877e-03 & 4.168e-03 & 2.736e-01 & 1.013e+00 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_accelerating_axpy}
+\end{table}
+
+\subsection{Подсчёт производительности}
+
+Сначала найдём Arithmetic Intensity (AI) для основных операций.
+
+\subsubsection{Производительность SpMV}
+
+В операции spmv ровно $2\cdot IA[N]=2\cdot N\cdot 7$ операций c плавающей точкой, где $N$ -- количество узлов в сетке.
+А по памяти занимает 4 операции обращения к объектам size\_t (8 байт) и double (8 байт): $m->columns[col],m->elements[col],v[j],res[i]$.
+Первые 3 обращения происходят по $7N$ раз, а последнее -- $N$ раз.
+Значит, $AI=\frac{2 \cdot 7N}{3 * 8 * 7N + 1 * 8 * N}=\frac{7}{88}$, а $TBP=307.2*\frac{7}{88}=24.44GFLOPS$.
+% Посчитанные $AI$ и $TBP$ в таблице \ref{tab:counting_ai_tbp_for_spmv}.
+% \begin{table}[h]
+%     \centering
+%     \caption{$AI$ и $TBP$ для SpMV}
+%     \renewcommand\arraystretch{1.3}
+%     \begin{tabular}{@{} c|cccccc @{}}
+%         \toprule
+%          & \multicolumn{6}{c}{N} \\
+%          \cline{2-7}
+%          & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+%         \midrule
+%         \hline
+%         AI & 0.074 & 0.075 &  0.075 &  0.075 &  0.075 &  0.075 \\
+%         TBP & 22.84 & 23.12 & 23.12 & 23.12 & 23.12 & 23.12 \\
+%         \hline
+%         \bottomrule
+%     \end{tabular}
+%     \label{tab:counting_ai_tbp_for_spmv}
+% \end{table}
+
+\subsubsection{Производительность dot}
+
+В операции dot ровно $2N$ операций c плавающей точкой, где $N$ -- количество узлов в сетке.
+А по памяти занимает 2 операции обращения к объектам double (8 байт): $v1[i],v2[i]$.
+Значит, $AI=\frac{2N}{2 * 8 * N}=\frac{1}{8}$, а $TBP=307.2*\frac{1}{8}=38.4GFLOPS$.
+
+\subsubsection{Производительность axpy}
+
+В операции axpy ровно $2N$ операций c плавающей точкой, где $N$ -- количество узлов в сетке.
+А по памяти занимает 3 операции обращения к объектам double (8 байт): $res[i],x[i],y[i]$.
+Значит, $AI=\frac{2N}{3 * 8 * N}=\frac{1}{12}$, а $TBP=307.2*\frac{1}{12}=25.6GFLOPS$.
+
+\subsubsection{Производительность решающего алгоритма}
+
+В решающем алгоритме основные операции, затрачивающее время CPU -- указанные выше кёрнелы, поэтому можем пренебречь единичными обращениями к double в цикле решателя.
+Получается, $AI=\frac{2\cdot2\cdot 7N+2\cdot2N+3\cdot2N}{2\cdot(3 * 8 * 7N + 1 * 8 * N)+2\cdot(2 * 8 * N)+3\cdot(3 * 8 * N)}=\frac{1}{12}$, тогда $TBP=307.2*\frac{1}{12}=25.6GFLOPS$.
+% Вычисленные $AI$ и $TBP$ в таблице \ref{tab:counting_ai_tbp_for_solve}.
+% \begin{table}[h]
+%     \centering
+%     \caption{$AI$ и $TBP$ для решающего алгоритма}
+%     \renewcommand\arraystretch{1.3}
+%     \begin{tabular}{@{} c|cccccc @{}}
+%         \toprule
+%          & \multicolumn{6}{c}{N} \\
+%          \cline{2-7}
+%          & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+%         \midrule
+%         \hline
+%         AI & 0.08  & 0.08  & 0.08  & 0.08  & 0.08  & 0.08 \\
+%         TBP & 24.51 & 24.51 & 24.51 & 24.51 & 24.51 & 24.51 \\
+%         \hline
+%         \bottomrule
+%     \end{tabular}
+%     \label{tab:counting_ai_tbp_for_solve}
+% \end{table}
+
+\subsubsection{Производительность операций и процентное соотношение с $TBP$}
+
+Все посчитанные FLOPS в таблицах \ref{tab:polus_gflops_tpp_solve}, \ref{tab:polus_gflops_tpp_spmv}, \ref{tab:polus_gflops_tpp_dot}, \ref{tab:polus_gflops_tpp_axpy}.
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Производительность решающего алгоритма}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc||cccccc @{}}
+        \toprule
+         & & \multicolumn{12}{c}{N} \\
+         & & \multicolumn{6}{c}{GFLOPS} & \multicolumn{6}{c}{GFLOPS/TBP} \\
+         \cline{3-8} \cline{9-14}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 0.347 & 0.754 & 0.757 & 0.755 & 0.704 & 0.731 & 0.0135 & 0.0294 & 0.0296 & 0.0295 & 0.0275 & 0.0286 \\
+& 2 & 0.298 & 1.1 & 1.1 & 1.1 & 1.03 & 1.04 & 0.0116 & 0.0428 & 0.043 & 0.0429 & 0.0403 & 0.0408 \\
+& 4 & 0.174 & 1.86 & 2.12 & 2.12 & 2.04 & 2.0 & 0.00679 & 0.0725 & 0.0827 & 0.0829 & 0.0796 & 0.0781 \\
+& 8 & 0.116 & 2.35 & 3.52 & 3.57 & 3.68 & 3.57 & 0.00454 & 0.0918 & 0.138 & 0.139 & 0.144 & 0.14 \\
+& 16 & 0.067 & 2.01 & 4.85 & 5.36 & 5.81 & 5.8 & 0.00262 & 0.0784 & 0.19 & 0.21 & 0.227 & 0.227 \\
+& 32 & 0.0305 & 0.955 & 5.11 & 6.71 & 9.1 & 9.26 & 0.00119 & 0.0373 & 0.2 & 0.262 & 0.355 & 0.362 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_gflops_tpp_solve}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Производительность операции SpMV}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc||cccccc @{}}
+        \toprule
+         & & \multicolumn{12}{c}{N} \\
+         & & \multicolumn{6}{c}{GFLOPS} & \multicolumn{6}{c}{GFLOPS/TBP} \\
+         \cline{3-8} \cline{9-14}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 0.645 & 0.853 & 0.853 & 0.852 & 0.806 & 0.833 & 0.0264 & 0.0349 & 0.0349 & 0.0349 & 0.033 & 0.0341 \\
+& 2 & 0.714 & 1.29 & 1.27 & 1.28 & 1.22 & 1.22 & 0.0292 & 0.0528 & 0.0521 & 0.0524 & 0.05 & 0.05 \\
+& 4 & 0.515 & 2.33 & 2.45 & 2.46 & 2.44 & 2.39 & 0.0211 & 0.0954 & 0.1 & 0.101 & 0.0998 & 0.0979 \\
+& 8 & 0.374 & 3.54 & 4.13 & 4.29 & 4.79 & 4.61 & 0.0153 & 0.145 & 0.169 & 0.175 & 0.196 & 0.189 \\
+& 16 & 0.221 & 4.35 & 6.07 & 7.05 & 9.06 & 8.91 & 0.00903 & 0.178 & 0.248 & 0.289 & 0.371 & 0.364 \\
+& 32 & 0.113 & 2.91 & 7.3 & 8.08 & 16.6 & 16.6 & 0.00461 & 0.119 & 0.299 & 0.331 & 0.679 & 0.68 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_gflops_tpp_spmv}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Производительность операции dot}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc||cccccc @{}}
+        \toprule
+         & & \multicolumn{12}{c}{N} \\
+         & & \multicolumn{6}{c}{GFLOPS} & \multicolumn{6}{c}{GFLOPS/TBP} \\
+         \cline{3-8} \cline{9-14}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 0.281 & 1.24 & 1.29 & 1.28 & 1.25 & 1.29 & 0.00732 & 0.0323 & 0.0335 & 0.0333 & 0.0326 & 0.0337 \\
+& 2 & 0.2 & 2.22 & 2.45 & 2.35 & 2.3 & 2.16 & 0.00522 & 0.0577 & 0.0637 & 0.0613 & 0.0598 & 0.0563 \\
+& 4 & 0.0935 & 3.19 & 4.87 & 4.81 & 4.58 & 4.13 & 0.00243 & 0.083 & 0.127 & 0.125 & 0.119 & 0.107 \\
+& 8 & 0.0526 & 2.4 & 8.89 & 9.08 & 7.56 & 6.92 & 0.00137 & 0.0624 & 0.231 & 0.237 & 0.197 & 0.18 \\
+& 16 & 0.0266 & 1.23 & 13.0 & 16.0 & 9.01 & 9.08 & 0.000694 & 0.0319 & 0.338 & 0.417 & 0.235 & 0.236 \\
+& 32 & 0.0108 & 0.454 & 9.6 & 23.8 & 12.1 & 12.2 & 0.000282 & 0.0118 & 0.25 & 0.62 & 0.316 & 0.317 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_gflops_tpp_dot}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \caption{Полюс. Производительность операции axpy}
+    \renewcommand\arraystretch{1.3}
+    \begin{tabular}{@{} cc|cccccc||cccccc @{}}
+        \toprule
+         & & \multicolumn{12}{c}{N} \\
+         & & \multicolumn{6}{c}{GFLOPS} & \multicolumn{6}{c}{GFLOPS/TBP} \\
+         \cline{3-8} \cline{9-14}
+         & & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ & $80$ & $7000$ & $2\cdot10^5$ & $8\cdot10^5$ & $2\cdot10^7$ & $9\cdot10^7$ \\
+        \midrule
+        \hline
+        \multirow{6}{*}{\rotatebox[origin=c]{90}{T (потоки)}} & 1 & 0.312 & 2.24 & 2.3 & 2.12 & 1.95 & 2.1 & 0.0122 & 0.0876 & 0.09 & 0.083 & 0.076 & 0.082 \\
+& 2 & 0.205 & 2.64 & 2.96 & 2.7 & 2.53 & 2.55 & 0.00802 & 0.103 & 0.115 & 0.106 & 0.099 & 0.0995 \\
+& 4 & 0.0974 & 3.71 & 5.8 & 5.73 & 4.96 & 4.65 & 0.00381 & 0.145 & 0.227 & 0.224 & 0.194 & 0.182 \\
+& 8 & 0.0671 & 2.7 & 10.3 & 11.0 & 6.83 & 6.61 & 0.00262 & 0.105 & 0.404 & 0.431 & 0.267 & 0.258 \\
+& 16 & 0.0387 & 1.4 & 13.6 & 17.1 & 8.26 & 8.2 & 0.00151 & 0.0546 & 0.532 & 0.669 & 0.323 & 0.32 \\
+& 32 & 0.0175 & 0.51 & 9.63 & 19.6 & 10.4 & 10.7 & 0.000682 & 0.0199 & 0.376 & 0.766 & 0.405 & 0.416 \\
+        \hline
+        \bottomrule
+    \end{tabular}
+    \label{tab:polus_gflops_tpp_axpy}
+\end{table}
+
+\section{Анализ полученных результатов}
+
+Заметим, что при малом размере сетки для всех операций ускорение с увеличением количества потоков становится меньше 1.
+Это может быть связано со слишком большой нагрузкой на создание контекстов потоков.
+Затраты на создание сильно превосходят вычисления, которые нужно совершить нити.
+
+При большом количестве потоков ускорение перестаёт быть линейным от их количества.
+Это может быть связано с промахами в КЭШе (при больших данных), НУМА-эффектами (при большом количестве потоков).
+
+\section{Вывод}
+
+В рамках данной работы был написан и распараллелен средствами OpenMP алгоритм по созданию портрета матрицы, его заполнению, а также решению СЛАУ с помощью метода сопряжённого градиента.
+Вычислены числовые характеристики алгоритма.
+Проведён анализ полученных результатов.
+\end{document}

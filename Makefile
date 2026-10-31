@@ -1,13 +1,10 @@
 CXX ?= g++
-CXXFLAGS ?= -O3 -std=c++20 -Wall -Wextra -Wpedantic
+CXXFLAGS ?= -O3 -std=c++11 -Wall -Wextra -Wpedantic
 OMPFLAGS ?= -fopenmp
 
 .PHONY: all test test-sequential
 
-all: solver
-
-solver: ai_code.cpp
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $< $(LDLIBS) -o $@
+all: sequential openmp
 
 sequential: sequential_solver.cpp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) $< $(LDLIBS) -o $@

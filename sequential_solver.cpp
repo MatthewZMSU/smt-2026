@@ -1,9 +1,11 @@
-#include <charconv>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -39,16 +41,23 @@ void print_parser_help() {
               << "\t--n 128    N - размер сетки" << std::endl
               << "\t--steps 20    K - количество шагов" << std::endl
               << "\t--tau 0.001    tau - шаг времени " << std::endl
-              << "\t--json_outputfile path/to/file    Путь к файлу для сохранения результатов вычислений" << std::endl
-              << "\t--dims_pi    Меняет Lx, Ly, Lz с 1 (default) на пи (pi)" << std::endl;
+              << "\t--json-outputfile path/to/file    Путь к файлу для сохранения результатов вычислений" << std::endl
+              << "\t--dims-pi    Меняет Lx, Ly, Lz с 1 (default) на пи (pi)" << std::endl;
     std::cout.flush();
 }
 
 size_t parse_size_t(const std::string &key, const std::string &value) {
-    size_t parsed_value;
-    const std::from_chars_result result = std::from_chars(value.data(), value.data() + value.size(), parsed_value);
-    if (result.ec != std::errc{} || result.ptr != value.data() + value.size()) {
+    if (value.empty()) {
         throw std::invalid_argument("Invalid value " + value + " for parameter " + key);
+    }
+    size_t parsed_value = 0;
+    for (size_t i = 0; i < value.size(); ++i) {
+        const char digit = value[i];
+        if (digit < '0' || digit > '9' ||
+            parsed_value > (std::numeric_limits<size_t>::max() - (digit - '0')) / 10) {
+            throw std::invalid_argument("Invalid value " + value + " for parameter " + key);
+        }
+        parsed_value = parsed_value * 10 + (digit - '0');
     }
     return parsed_value;
 }
@@ -85,7 +94,7 @@ Configuration parse_arguments(int argc, char **argv) {
     Configuration configuration;
     for (int arg_ind = 1; arg_ind < argc; arg_ind++) {
         std::string key = argv[arg_ind];
-        if (key == "--dims_pi") {
+        if (key == "--dims-pi") {
             configuration.dims_pi = true;
             continue;
         }
@@ -302,7 +311,7 @@ public:
             xm[i] = std::sin(3 * PI / n * i);
             ym[i] = zm[i] = std::sin(2 * PI / n * i);
         }
-        double alpha = PI * std::hypot(3 / lx, 2 / ly, 2 / lz);
+        double alpha = PI * std::hypot(std::hypot(3 / lx, 2 / ly), 2 / lz);
         for (size_t i = 0; i <= k; i++) {
             tm[i] = std::cos(alpha * tau * i + 4 * PI);  // `+ 4 * PI` seems redundant
         }
@@ -329,7 +338,7 @@ struct StepMetrics {
     double rmse;
 
     static StepMetrics from_funcs(const UAnalytical &u_analytical, const UNumerical &u_numerical, const size_t step, const size_t n, const double time) {
-        StepMetrics step_metrics = {.step = step, .time = time, .max_error = 0.0, .mae = 0.0, .rmse = 0.0};
+        StepMetrics step_metrics = {step, time, 0.0, 0.0, 0.0};
         for (size_t i = 0; i <= n; i++)
         for (size_t j = 0; j <= n; j++)
         for (size_t k = 0; k <= n; k++) {
