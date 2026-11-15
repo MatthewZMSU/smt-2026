@@ -1,0 +1,189 @@
+head
+/home/pakalpha/edu-cmc-skmodel26-628-04
+NAME="ALT SP Server"
+VERSION="10"
+ID=altlinux
+VERSION_ID=10
+PRETTY_NAME="ALT SP Server 11100-01"
+ANSI_COLOR="1;33"
+CPE_NAME="cpe:/o:alt:spserver:10"
+BUILD_ID="ALT SP Server 10"
+ALT_BRANCH_ID="c10f1"
+HOME_URL="https://basealt.ru/"
+BUG_REPORT_URL="mailto:support_altsp@ivk.ru"
+slurm 25.05.0
+Sat Oct 31 13:56:46 2026
+NODELIST   NODES PARTITION       STATE CPUS    S:C:T MEMORY TMP_DISK WEIGHT AVAIL_FE REASON              
+pg4            1     high*        idle 96     2:24:2 257563        0      1   (null) none                
+pg4            1       low        idle 96     2:24:2 257563        0      1   (null) none                
+pg5            1     high*        idle 96     2:24:2 257563        0      1   (null) none                
+pg5            1       low        idle 96     2:24:2 257563        0      1   (null) none                
+pg6            1     high*        idle 96     2:24:2 257563        0      1   (null) none                
+pg6            1       low        idle 96     2:24:2 257563        0      1   (null) none                
+pg7            1     high*        idle 96     2:24:2 257563        0      1   (null) none                
+pg7            1       low        idle 96     2:24:2 257563        0      1   (null) none                
+pg8            1     high*        idle 96     2:24:2 257563        0      1   (null) none                
+pg8            1       low        idle 96     2:24:2 257563        0      1   (null) none                
+PartitionName=high
+   AllowGroups=ALL AllowAccounts=ALL AllowQos=ALL
+   AllocNodes=ALL Default=YES QoS=N/A
+   DefaultTime=00:15:00 DisableRootJobs=NO ExclusiveUser=YES ExclusiveTopo=NO GraceTime=0 Hidden=NO
+   MaxNodes=UNLIMITED MaxTime=00:15:00 MinNodes=0 LLN=NO MaxCPUsPerNode=UNLIMITED MaxCPUsPerSocket=UNLIMITED
+   NodeSets=ALL
+   Nodes=pg[4-8]
+   PriorityJobFactor=1 PriorityTier=100 RootOnly=NO ReqResv=NO OverSubscribe=EXCLUSIVE
+   OverTimeLimit=NONE PreemptMode=OFF
+   State=UP TotalCPUs=480 TotalNodes=5 SelectTypeParameters=NONE
+   JobDefaults=(null)
+   DefMemPerNode=UNLIMITED MaxMemPerNode=UNLIMITED
+   TRES=cpu=480,mem=1287815M,node=5,billing=480
+
+PartitionName=low
+   AllowGroups=ALL AllowAccounts=ALL AllowQos=ALL
+   AllocNodes=ALL Default=NO QoS=N/A
+   DefaultTime=01:00:00 DisableRootJobs=NO ExclusiveUser=YES ExclusiveTopo=NO GraceTime=0 Hidden=NO
+   MaxNodes=UNLIMITED MaxTime=06:00:00 MinNodes=0 LLN=NO MaxCPUsPerNode=UNLIMITED MaxCPUsPerSocket=UNLIMITED
+   NodeSets=ALL
+   Nodes=pg[4-8]
+   PriorityJobFactor=1 PriorityTier=10 RootOnly=NO ReqResv=NO OverSubscribe=EXCLUSIVE
+   OverTimeLimit=NONE PreemptMode=OFF
+   State=UP TotalCPUs=480 TotalNodes=5 SelectTypeParameters=NONE
+   JobDefaults=(null)
+   DefMemPerNode=UNLIMITED MaxMemPerNode=UNLIMITED
+   TRES=cpu=480,mem=1287815M,node=5,billing=480
+
+NodeName=pg4 Arch=x86_64 CoresPerSocket=24 
+   CPUAlloc=0 CPUEfctv=96 CPUTot=96 CPULoad=0.27
+   AvailableFeatures=(null)
+   ActiveFeatures=(null)
+   Gres=(null)
+   NodeAddr=192.168.25.4 NodeHostName=pg4 Version=25.05.0
+   OS=Linux 6.1.112-un-def-alt0.c10f.1 #1 SMP PREEMPT_DYNAMIC Mon Oct 21 12:19:51 UTC 2024 
+   RealMemory=257563 AllocMem=0 FreeMem=102794 Sockets=2 Boards=1
+   State=IDLE ThreadsPerCore=2 TmpDisk=0 Weight=1 Owner=N/A MCS_label=N/A
+   Partitions=high,low 
+   BootTime=2026-10-05T11:43:51 SlurmdStartTime=2026-10-08T15:33:18
+   LastBusyTime=2026-10-30T16:07:22 ResumeAfterTime=None
+   CfgTRES=cpu=96,mem=257563M,billing=96
+   AllocTRES=
+   CurrentWatts=0 AveWatts=0
+
+NodeName=pg5 Arch=x86_64 CoresPerSocket=24 
+   CPUAlloc=0 CPUEfctv=96 CPUTot=96 CPULoad=0.24
+   AvailableFeatures=(null)
+   ActiveFeatures=(null)
+   Gres=(null)
+   NodeAddr=192.168.25.5 NodeHostName=pg5 Version=25.05.0
+   OS=Linux 6.1.112-un-def-alt0.c10f.1 #1 SMP PREEMPT_DYNAMIC Mon Oct 21 12:19:51 UTC 2024 
+   RealMemory=257563 AllocMem=0 FreeMem=79514 Sockets=2 Boards=1
+   State=IDLE ThreadsPerCore=2 TmpDisk=0 Weight=1 Owner=N/A MCS_label=N/A
+   Partitions=high,low 
+   BootTime=2026-10-05T11:44:02 SlurmdStartTime=2026-10-08T15:33:18
+   LastBusyTime=2026-10-30T16:07:22 ResumeAfterTime=None
+   CfgTRES=cpu=96,mem=257563M,billing=96
+   AllocTRES=
+   CurrentWatts=0 AveWatts=0
+
+NodeName=pg6 Arch=x86_64 CoresPerSocket=24 
+   CPUAlloc=0 CPUEfctv=96 CPUTot=96 CPULoad=0.22
+   AvailableFeatures=(null)
+   ActiveFeatures=(null)
+   Gres=(null)
+   NodeAddr=192.168.25.6 NodeHostName=pg6 Version=25.05.0
+   OS=Linux 6.1.112-un-def-alt0.c10f.1 #1 SMP PREEMPT_DYNAMIC Mon Oct 21 12:19:51 UTC 2024 
+   RealMemory=257563 AllocMem=0 FreeMem=83663 Sockets=2 Boards=1
+   State=IDLE ThreadsPerCore=2 TmpDisk=0 Weight=1 Owner=N/A MCS_label=N/A
+   Partitions=high,low 
+   BootTime=2026-10-05T11:44:07 SlurmdStartTime=2026-10-08T15:33:18
+   LastBusyTime=2026-10-30T16:07:22 ResumeAfterTime=None
+   CfgTRES=cpu=96,mem=257563M,billing=96
+   AllocTRES=
+   CurrentWatts=0 AveWatts=0
+
+NodeName=pg7 Arch=x86_64 CoresPerSocket=24 
+   CPUAlloc=0 CPUEfctv=96 CPUTot=96 CPULoad=0.18
+   AvailableFeatures=(null)
+   ActiveFeatures=(null)
+   Gres=(null)
+   NodeAddr=192.168.25.7 NodeHostName=pg7 Version=25.05.0
+   OS=Linux 6.1.112-un-def-alt0.c10f.1 #1 SMP PREEMPT_DYNAMIC Mon Oct 21 12:19:51 UTC 2024 
+   RealMemory=257563 AllocMem=0 FreeMem=105562 Sockets=2 Boards=1
+   State=IDLE ThreadsPerCore=2 TmpDisk=0 Weight=1 Owner=N/A MCS_label=N/A
+   Partitions=high,low 
+   BootTime=2026-10-05T12:12:51 SlurmdStartTime=2026-10-08T15:33:18
+   LastBusyTime=2026-10-30T16:07:22 ResumeAfterTime=None
+   CfgTRES=cpu=96,mem=257563M,billing=96
+   AllocTRES=
+   CurrentWatts=0 AveWatts=0
+
+NodeName=pg8 Arch=x86_64 CoresPerSocket=24 
+   CPUAlloc=0 CPUEfctv=96 CPUTot=96 CPULoad=0.21
+   AvailableFeatures=(null)
+   ActiveFeatures=(null)
+   Gres=(null)
+   NodeAddr=192.168.25.8 NodeHostName=pg8 Version=25.05.0
+   OS=Linux 6.1.112-un-def-alt0.c10f.1 #1 SMP PREEMPT_DYNAMIC Mon Oct 21 12:19:51 UTC 2024 
+   RealMemory=257563 AllocMem=0 FreeMem=194578 Sockets=2 Boards=1
+   State=IDLE ThreadsPerCore=2 TmpDisk=0 Weight=1 Owner=N/A MCS_label=N/A
+   Partitions=high,low 
+   BootTime=2026-10-05T12:15:22 SlurmdStartTime=2026-10-08T15:33:18
+   LastBusyTime=2026-10-29T17:09:06 ResumeAfterTime=None
+   CfgTRES=cpu=96,mem=257563M,billing=96
+   AllocTRES=
+   CurrentWatts=0 AveWatts=0
+
+             JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
+DefMemPerNode           = UNLIMITED
+MaxMemPerNode           = UNLIMITED
+MpiDefault              = pmi2
+ProctrackType           = proctrack/cgroup
+SchedulerType           = sched/backfill
+SelectType              = select/cons_tres
+SelectTypeParameters    = CR_CPU
+TaskPlugin              = task/cgroup,task/affinity
+TaskPluginParam         = autobind=sockets
+MPI plugin types are...
+	none
+	cray_shasta
+	pmi2
+Currently Loaded Modulefiles:
+ 1) mpi/mpich/4.3.0  
+---------------------------------------------------------- /usr/local/Modules/modulefiles ----------------------------------------------------------
+meson/meson-1.9.0  mpi/mpich/4.3.0 <L>  
+
+Key:
+<module-tag>  <L>=loaded  
+/usr/bin/gcc
+/usr/bin/g++
+/usr/lib/a3net/mpich/bin/mpicc
+/usr/lib/a3net/mpich/bin/mpicxx
+/usr/lib/a3net/mpich/bin/mpirun
+/usr/lib/a3net/mpich/bin/mpiexec
+/usr/bin/python3
+/usr/bin/make
+x86_64-alt-linux-g++ (GCC) 10.3.1 20210703 (ALT c10f1 10.3.1-alt2)
+Copyright (C) 2020 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+Python 3.9.20
+GNU Make 4.3
+Built for x86_64-alt-linux-gnu
+Copyright (C) 1988-2020 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+HYDRA build details:
+    Version:                                 4.3.0
+    Release Date:                            Mon Feb  3 09:09:47 AM CST 2025
+    CC:                              gcc  -mno-avx512f  -march=x86-64 -mno-avx512f -ldl    
+    Configure options:                       '--disable-option-checking' '--prefix=/usr/lib/a3net/mpich' '--with-hwloc=embedded' '--with-device=ch3:nemesis:a3ch,tcp' '--with-pmi=pmi1' '--enable-visibility=no' '--enable-fast=all,nompit' 'LDFLAGS=-ldl ' 'CFLAGS= -march=x86-64 -mno-avx512f -DNDEBUG -DNVALGRIND -msse2 -mavx -O2' 'LIBS= ' 'FFLAGS=-fallow-argument-mismatch -O2' 'FCFLAGS=-fallow-argument-mismatch -O2' 'MPICHLIB_CFLAGS=-march=x86-64 -mno-avx512f' 'MPICHLIB_CPPFLAGS=-mno-avx512f' 'MPICHLIB_CXXFLAGS=-mno-avx512f' '--enable-mpit-events=no' '--enable-mpit-pvars=none' '--without-slurm' '--enable-cache' '--cache-file=/dev/null' '--srcdir=.' 'CC=gcc' 'CPPFLAGS= -mno-avx512f -I/home/ismagilov/src/a3net/subprojects/mpich/src/mpl/include -I/home/ismagilov/src/a3net/subprojects/mpich/modules/json-c -I/home/ismagilov/src/a3net/subprojects/mpich/modules/hwloc/include -D_REENTRANT -I/home/ismagilov/src/a3net/subprojects/mpich/src/mpi/romio/include -I/home/ismagilov/src/a3net/subprojects/mpich/src/pmi/include'
+    Process Manager:                         pmi
+    Launchers available:                     ssh rsh fork slurm ll lsf sge manual persist
+    Topology libraries available:            hwloc
+    Resource management kernels available:   user slurm ll lsf sge pbs cobalt
+    Demux engines available:                 poll select
+g++ -ldl -I/usr/lib/a3net/mpich/include -L/usr/lib/a3net/mpich/lib -lmpicxx -Wl,-rpath -Wl,/usr/lib/a3net/mpich/lib -Wl,--enable-new-dtags -lmpi
+Filesystem     Type   Size  Used Avail Use% Mounted on
+/dev/md126     ext4   4.0G  164K  4.0G   1% /home/pakalpha
+tmpfs          tmpfs  126G  292K  126G   1% /tmp

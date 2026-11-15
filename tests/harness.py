@@ -1,4 +1,4 @@
-"""Run sequential.cpp and validate its JSON metrics using an independent oracle."""
+"""Run a solver and validate its JSON metrics using an independent oracle."""
 import json
 import math
 import os
@@ -55,7 +55,7 @@ def run(args, *, outputfile='metrics.json'):
 def arguments(n=7, tau=.01, steps=3, dims_pi=False):
     args = ['--n', n, '--tau', tau, '--steps', steps, '--log-level', 'WARNING']
     if dims_pi:
-        args.append('--dims_pi')
+        args.append('--dims-pi')
     return args
 
 

@@ -41,7 +41,9 @@ class SequentialSolverTests(unittest.TestCase):
     def check_rejected(self, args, **kwargs):
         process, _ = run(args, **kwargs)
         self.assertNotEqual(process.returncode, 0, f'accepted invalid arguments: {args!r}')
-        self.assertTrue(process.stderr.strip(), 'missing error diagnostic in stderr')
+        self.assertTrue(process.stderr.strip(),
+                        f'missing error diagnostic in stderr: {args!r}; '
+                        f'exit={process.returncode}, stdout={process.stdout!r}')
 
     def test_twenty_steps_both_geometries(self):
         for dims_pi in (False, True):

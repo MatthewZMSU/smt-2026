@@ -4,5 +4,7 @@ __pycache__/
 results/**/.matplotlib/
 metrics
 polus
+alpha
 results
 *.zip
+/mpi
