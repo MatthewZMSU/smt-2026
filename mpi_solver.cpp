@@ -439,24 +439,29 @@ public:
             offset = 0;
         }
 
-        // y=_n-1, periodic
-        if (y_start <= _n - 1 && y_end > _n - 1) {
-            int recv_rank = (x * _py + 0) * _pz + z;
+        const size_t y_last_count = (_n + 1) / _py;
+        const size_t y_first_count = y_last_count + ((_n + 1) % _py != 0);
+
+        // Right periodic halo receives j = 1.
+        if (y == _py - 1) {
+            const size_t source_y = y_first_count >= 2 ? 0 : 1;
+            const int recv_rank = static_cast<int>((x * _py + source_y) * _pz + z);
             MPI_Recv(recv_values, x_diff * z_diff, MPI_DOUBLE, recv_rank, SendTag::SOME_TAG, MPI_COMM_WORLD, &status);
             for (size_t i = x_start; i < x_end; i++)
             for (size_t k = z_start; k < z_end; k++) {
-                set_value(recv_values[offset++], i, _n, k);
+                set_value(recv_values[offset++], i, y_end, k);
             }
             offset = 0;
         }
 
-        // y=1, periodic
-        if (y_start <= 1 && y_end > 1) {
-            int recv_rank = (x * _py + (_py - 1)) * _pz + z;
+        // Left periodic halo receives j = n - 1.
+        if (y == 0) {
+            const size_t source_y = y_last_count >= 2 ? _py - 1 : _py - 2;
+            const int recv_rank = static_cast<int>((x * _py + source_y) * _pz + z);
             MPI_Recv(recv_values, x_diff * z_diff, MPI_DOUBLE, recv_rank, SendTag::SOME_TAG, MPI_COMM_WORLD, &status);
             for (size_t i = x_start; i < x_end; i++)
             for (size_t k = z_start; k < z_end; k++) {
-                set_value(recv_values[offset++], i, -1, k);
+                set_value(recv_values[offset++], i, y_start - 1, k);
             }
             offset = 0;
         }
@@ -483,25 +488,29 @@ public:
             offset = 0;
         }
 
-        // z=_n-1, periodic
-        if (z_start <= _n - 1 && z_end > _n - 1) {
-            int recv_rank = (x * _py + y) * _pz + 0;
+        const size_t z_last_count = (_n + 1) / _pz;
+        const size_t z_first_count = z_last_count + ((_n + 1) % _pz != 0);
+
+        // Right periodic halo receives k = 1.
+        if (z == _pz - 1) {
+            const size_t source_z = z_first_count >= 2 ? 0 : 1;
+            const int recv_rank = static_cast<int>((x * _py + y) * _pz + source_z);
             MPI_Recv(recv_values, x_diff * y_diff, MPI_DOUBLE, recv_rank, SendTag::SOME_TAG, MPI_COMM_WORLD, &status);
             for (size_t i = x_start; i < x_end; i++)
             for (size_t j = y_start; j < y_end; j++) {
-                set_value(recv_values[offset++], i, j, _n);
-                recv_values[offset++] = get_value(i, j, _n);
+                set_value(recv_values[offset++], i, j, z_end);
             }
             offset = 0;
         }
 
-        // z=1, periodic
-        if (z_start <= 1 && z_end > 1) {
-            int recv_rank = (x * _py + y) * _pz + (_pz - 1);
+        // Left periodic halo receives k = n - 1.
+        if (z == 0) {
+            const size_t source_z = z_last_count >= 2 ? _pz - 1 : _pz - 2;
+            const int recv_rank = static_cast<int>((x * _py + y) * _pz + source_z);
             MPI_Recv(recv_values, x_diff * y_diff, MPI_DOUBLE, recv_rank, SendTag::SOME_TAG, MPI_COMM_WORLD, &status);
             for (size_t i = x_start; i < x_end; i++)
             for (size_t j = y_start; j < y_end; j++) {
-                set_value(recv_values[offset++], i, j, -1);
+                set_value(recv_values[offset++], i, j, z_start - 1);
             }
             offset = 0;
         }
