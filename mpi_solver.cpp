@@ -159,7 +159,7 @@ class Grid {
     size_t x, x_start, x_end, x_diff;
     size_t y, y_start, y_end, y_diff;
     size_t z, z_start, z_end, z_diff;
-    MPI_Request requests[20];
+    MPI_Request requests[10];
 
 public:
     Grid(double lx, double ly, double lz, size_t n, size_t px, size_t py, size_t pz)
@@ -517,12 +517,16 @@ public:
     }
 
     void swap_halo() {
-
+        size_t requests_num = I_send_halo();
+        recv_halo();
+        MPI_Waitall(requests_num, requests, MPI_STATUSES_IGNORE);
     }
 
     ~Grid() {
         log_msg(LogLevel::DEBUG, "Destr Grid");
         free(values);
+        free(send_values);
+        free(recv_values);
     }
 };
 
@@ -561,8 +565,8 @@ class UNumerical {
         return next_u;
     }
 public:
-    UNumerical(double tau, double lx, double ly, double lz, size_t n)
-            : prev(lx, ly, lz, n), cur(lx, ly, lz, n), next(lx, ly, lz, n),
+    UNumerical(double tau, double lx, double ly, double lz, size_t n, size_t px, size_t py, size_t pz)
+            : prev(lx, ly, lz, n, px, py, pz), cur(lx, ly, lz, n, px, py, pz), next(lx, ly, lz, n, px, py, pz),
               tau(tau) {}
 
     void calc_zero_step() {
@@ -627,7 +631,7 @@ public:
     }
 
     void I_swap_cur_halo() {
-        MPI_Isend()
+        cur.swap_halo();
     }
 
     double get_value(size_t i, size_t j, size_t k) const {
