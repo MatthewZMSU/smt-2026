@@ -630,7 +630,7 @@ public:
         next.swap_values(prev_memory);
     }
 
-    void I_swap_cur_halo() {
+    void swap_cur_halo() {
         cur.swap_halo();
     }
 
@@ -757,6 +757,8 @@ void make_step(const size_t step, size_t n, UAnalytical &u_analytical, UNumerica
 
     if (step > 0) u_numerical.swap_grids();
 
+    u_numerical.swap_cur_halo();
+
     metrics.emplace_back(StepMetrics::from_funcs(u_analytical, u_numerical, step, n, time_diff));
 
     if (rank == 0) {
@@ -775,7 +777,7 @@ std::vector<StepMetrics> solve_equation(const Configuration &config) {
     double l = config.dims_pi ? PI : 1.0;
     std::vector<StepMetrics> metrics;
     UAnalytical u_analytical(config.tau, l, l, l, config.n, config.steps);
-    UNumerical u_numerical(config.tau, l, l, l, config.n);
+    UNumerical u_numerical(config.tau, l, l, l, config.n, config.pdims[0], config.pdims[1], config.pdims[2]);
 
     make_step(0, config.n, u_analytical, u_numerical, metrics);
     make_step(1, config.n, u_analytical, u_numerical, metrics);
@@ -809,5 +811,6 @@ int main(int argc, char **argv) {
     std::vector<StepMetrics> metrics = solve_equation(configuration);  // TODO: accumulate metrics with 1 max and 2 sums
     if (rank == 0) log_msg(LogLevel::DEBUG, "Saving Metrics");
     if (rank == 0) save_metrics_to_json(configuration.json_outputfile, metrics);
+    MPI_Finalize();
     return 0;
 }
