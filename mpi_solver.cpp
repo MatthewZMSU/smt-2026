@@ -1,7 +1,6 @@
 #include "mpi.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
@@ -634,8 +633,8 @@ public:
         cur.swap_halo();
     }
 
-    double get_value(size_t i, size_t j, size_t k) const {
-        return cur.get_value(i, j, k);
+    const Grid &current_grid() const {
+        return cur;
     }
 };
 
@@ -681,22 +680,35 @@ struct StepMetrics {
     double mae;
     double rmse;
 
-    static StepMetrics from_funcs(const UAnalytical &u_analytical, const UNumerical &u_numerical, const size_t step, const size_t n, const double time) {
-        StepMetrics step_metrics = {step, time, 0.0, 0.0, 0.0};
-        for (size_t i = 0; i <= n; i++)
-        for (size_t j = 0; j <= n; j++)
-        for (size_t k = 0; k <= n; k++) {
-            const double diff = u_analytical.get_value(i, j, k, step) - u_numerical.get_value(i, j, k);
-            const double abs_diff = std::abs(diff);
-
-            step_metrics.max_error = std::max(step_metrics.max_error, abs_diff);
-            step_metrics.mae += abs_diff;
-            step_metrics.rmse += diff * diff;
+    static StepMetrics collect(const UAnalytical &analytical, const Grid &grid,
+                               size_t step, double local_time) {
+        double local_max_error = 0.0;
+        double local_absolute_error_sum = 0.0;
+        double local_squared_error_sum = 0.0;
+        for (size_t i = grid.get_x_start(); i < grid.get_x_end(); ++i)
+        for (size_t j = grid.get_y_start(); j < grid.get_y_end(); ++j)
+        for (size_t k = grid.get_z_start(); k < grid.get_z_end(); ++k) {
+            const double error = analytical.get_value(i, j, k, step) - grid.get_value(i, j, k);
+            const double absolute_error = std::abs(error);
+            local_max_error = std::max(local_max_error, absolute_error);
+            local_absolute_error_sum += absolute_error;
+            local_squared_error_sum += error * error;
         }
-        size_t count = (n + 1) * (n + 1) * (n + 1);
-        step_metrics.mae /= count;
-        step_metrics.rmse = std::sqrt(step_metrics.rmse / count);
-        return step_metrics;
+
+        const double local_maxima[] = {local_time, local_max_error};
+        const double local_sums[] = {local_absolute_error_sum, local_squared_error_sum};
+        double global_maxima[2];
+        double global_sums[2];
+        MPI_Reduce(local_maxima, global_maxima, 2, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);
+        MPI_Reduce(local_sums, global_sums, 2, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);
+
+        if (rank != 0) return {};
+
+        // The owned blocks include both endpoints along each axis.
+        const double nodes_per_axis = ((double) grid.n()) + 1.0;
+        const double node_count = nodes_per_axis * nodes_per_axis * nodes_per_axis;
+        return {step, global_maxima[0], global_maxima[1],
+                global_sums[0] / node_count, std::sqrt(global_sums[1] / node_count)};
     }
 };
 
@@ -743,8 +755,12 @@ void save_metrics_to_json(const std::string &filename, const std::vector<StepMet
     }
 }
 
-void make_step(const size_t step, size_t n, UAnalytical &u_analytical, UNumerical &u_numerical, std::vector<StepMetrics> &metrics) {
-    auto start = std::chrono::steady_clock::now();
+void make_step(size_t step, const UAnalytical &u_analytical, UNumerical &u_numerical,
+               std::vector<StepMetrics> &metrics) {
+    MPI_Barrier(MPI_COMM_WORLD);
+    const double start = MPI_Wtime();
+    if (step > 0) u_numerical.swap_cur_halo();
+
     if (step == 0) {
         u_numerical.calc_zero_step();
     } else if (step == 1) {
@@ -752,23 +768,20 @@ void make_step(const size_t step, size_t n, UAnalytical &u_analytical, UNumerica
     } else {
         u_numerical.calc_next_step();
     }
-    auto end = std::chrono::steady_clock::now();
-    const double time_diff = std::chrono::duration<double>(end - start).count();
-
     if (step > 0) u_numerical.swap_grids();
+    const double local_time = MPI_Wtime() - start;
 
-    u_numerical.swap_cur_halo();
-
-    metrics.emplace_back(StepMetrics::from_funcs(u_analytical, u_numerical, step, n, time_diff));
-
+    const StepMetrics step_metrics = StepMetrics::collect(u_analytical, u_numerical.current_grid(),
+                                                           step, local_time);
     if (rank == 0) {
+        metrics.push_back(step_metrics);
         std::ostringstream msg;
         msg << "Step: " << step << std::endl
-            << "Time elapsed: " << time_diff << std::endl
+            << "Time elapsed: " << step_metrics.time << std::endl
             << "Metrics:" << std::endl
-            << "\tMAX_ERROR: " << metrics.back().max_error << std::endl
-            << "\tMAE: " << metrics.back().mae << std::endl
-            << "\tRMSE: " << metrics.back().rmse << std::endl;
+            << "\tMAX_ERROR: " << step_metrics.max_error << std::endl
+            << "\tMAE: " << step_metrics.mae << std::endl
+            << "\tRMSE: " << step_metrics.rmse << std::endl;
         log_msg(LogLevel::INFO, msg.str());
     }
 }
@@ -779,10 +792,8 @@ std::vector<StepMetrics> solve_equation(const Configuration &config) {
     UAnalytical u_analytical(config.tau, l, l, l, config.n, config.steps);
     UNumerical u_numerical(config.tau, l, l, l, config.n, config.pdims[0], config.pdims[1], config.pdims[2]);
 
-    make_step(0, config.n, u_analytical, u_numerical, metrics);
-    make_step(1, config.n, u_analytical, u_numerical, metrics);
-    for (size_t step = 2; step <= config.steps; step++) {
-        make_step(step, config.n, u_analytical, u_numerical, metrics);
+    for (size_t step = 0; step <= config.steps; ++step) {
+        make_step(step, u_analytical, u_numerical, metrics);
     }
     return metrics;
 }
@@ -808,7 +819,7 @@ int main(int argc, char **argv) {
     }
     LOG_LEVEL = configuration.log_level;
     if (rank == 0) log_msg(LogLevel::DEBUG, "Solving equation");
-    std::vector<StepMetrics> metrics = solve_equation(configuration);  // TODO: accumulate metrics with 1 max and 2 sums
+    std::vector<StepMetrics> metrics = solve_equation(configuration);
     if (rank == 0) log_msg(LogLevel::DEBUG, "Saving Metrics");
     if (rank == 0) save_metrics_to_json(configuration.json_outputfile, metrics);
     MPI_Finalize();
