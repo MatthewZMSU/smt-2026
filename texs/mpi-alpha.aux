@@ -1,0 +1,85 @@
+\relax 
+\providecommand \babel@aux [2]{\global \let \babel@toc \@gobbletwo }
+\@nameuse{bbl@beforestart}
+\catcode `"\active 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\babel@aux{russian}{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Математическая постановка задачи}{2}{section.1}\protected@file@percent }
+\newlabel{eq:wave}{{1}{2}{Математическая постановка задачи}{equation.1}{}}
+\newlabel{eq:initial}{{2}{2}{Математическая постановка задачи}{equation.2}{}}
+\newlabel{eq:dirichlet}{{3}{2}{Математическая постановка задачи}{equation.3}{}}
+\newlabel{eq:periodic-y}{{4}{2}{Математическая постановка задачи}{equation.4}{}}
+\newlabel{eq:periodic-z}{{5}{2}{Математическая постановка задачи}{equation.5}{}}
+\newlabel{eq:analytical}{{6}{2}{Математическая постановка задачи}{equation.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Численный метод решения}{2}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Пространственная и временная сетки}{2}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Разностная схема}{3}{subsection.2.2}\protected@file@percent }
+\newlabel{eq:laplacian}{{7}{3}{Разностная схема}{equation.7}{}}
+\newlabel{eq:zero-layer}{{8}{3}{Разностная схема}{equation.8}{}}
+\newlabel{eq:first-layer}{{9}{3}{Разностная схема}{equation.9}{}}
+\newlabel{eq:next-layer}{{10}{3}{Разностная схема}{equation.10}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Обработка границ}{3}{subsection.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Программная реализация}{3}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Общие структуры данных и функции}{3}{subsection.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Последовательная версия}{4}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Реализация с использованием OpenMP}{4}{subsection.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4}Реализация с использованием MPI}{4}{subsection.3.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Обмены и вычисление слоя.}{4}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Сбор метрик.}{5}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Методика экспериментов}{5}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Кластер и сборка}{5}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Параметры запусков}{5}{subsection.4.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Размещение процессов и размеры сетки процессов.}}{6}{table.1}\protected@file@percent }
+\newlabel{tab:layouts}{{1}{6}{Размещение процессов и размеры сетки процессов}{table.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Измерение времени, ускорения и эффективности}{6}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.4}Оценка погрешности и проверка корректности}{6}{subsection.4.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Результаты экспериментов}{7}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Последовательная версия}{7}{subsection.5.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Последовательная версия на «Альфе». Погрешность $\delta $ одинакова у всех трёх версий в сохранённых данных.}}{7}{table.2}\protected@file@percent }
+\newlabel{tab:baseline}{{2}{7}{Последовательная версия на «Альфе». Погрешность $\delta $ одинакова у всех трёх версий в сохранённых данных}{table.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}OpenMP. Время, ускорение и эффективность}{7}{subsection.5.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Лучшие конфигурации OpenMP по медиане времени.}}{7}{table.3}\protected@file@percent }
+\newlabel{tab:openmp-best}{{3}{7}{Лучшие конфигурации OpenMP по медиане времени}{table.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Время OpenMP в зависимости от числа потоков. Полосы показывают межквартильный диапазон пяти повторов для SMT0.}}{8}{figure.1}\protected@file@percent }
+\newlabel{fig:openmp-time}{{1}{8}{Время OpenMP в зависимости от числа потоков. Полосы показывают межквартильный диапазон пяти повторов для SMT0}{figure.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Ускорение OpenMP относительно последовательной версии на «Альфе».}}{8}{figure.2}\protected@file@percent }
+\newlabel{fig:openmp-speedup}{{2}{8}{Ускорение OpenMP относительно последовательной версии на «Альфе»}{figure.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Влияние SMT и сравнение OpenMP с MPI на одном узле}{9}{subsection.5.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Отношение времён OpenMP при одинаковом числе физических ядер. Пунктир соответствует равным временам.}}{9}{figure.3}\protected@file@percent }
+\newlabel{fig:openmp-smt}{{3}{9}{Отношение времён OpenMP при одинаковом числе физических ядер. Пунктир соответствует равным временам}{figure.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Отношение времени MPI к времени OpenMP SMT0 на одном узле. Значение выше единицы соответствует меньшему времени OpenMP.}}{9}{figure.4}\protected@file@percent }
+\newlabel{fig:openmp-mpi}{{4}{9}{Отношение времени MPI к времени OpenMP SMT0 на одном узле. Значение выше единицы соответствует меньшему времени OpenMP}{figure.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}MPI. Время, ускорение и эффективность}{10}{subsection.5.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Лучшие конфигурации MPI по медиане времени.}}{10}{table.4}\protected@file@percent }
+\newlabel{tab:best}{{4}{10}{Лучшие конфигурации MPI по медиане времени}{table.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Время расчёта для всех конфигураций MPI. Полосы показывают диапазон между первым и третьим квартилями пяти повторов. Сплошные линии соответствуют одному узлу, штриховые --- нескольким.}}{10}{figure.5}\protected@file@percent }
+\newlabel{fig:time}{{5}{10}{Время расчёта для всех конфигураций MPI. Полосы показывают диапазон между первым и третьим квартилями пяти повторов. Сплошные линии соответствуют одному узлу, штриховые --- нескольким}{figure.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Ускорение относительно последовательной версии. Серая штриховая линия показывает идеальное ускорение $S=p$.}}{11}{figure.6}\protected@file@percent }
+\newlabel{fig:speedup}{{6}{11}{Ускорение относительно последовательной версии. Серая штриховая линия показывает идеальное ускорение $S=p$}{figure.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Эффективность использования процессов. База для расчёта --- последовательная версия на «Альфе».}}{11}{figure.7}\protected@file@percent }
+\newlabel{fig:efficiency}{{7}{11}{Эффективность использования процессов. База для расчёта --- последовательная версия на «Альфе»}{figure.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}Один и два узла при 48 процессах}{12}{subsection.5.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Отношение медиан для 48 процессов при размещении на двух узлах и на одном. Пунктир соответствует равному времени.}}{12}{figure.8}\protected@file@percent }
+\newlabel{fig:placement}{{8}{12}{Отношение медиан для 48 процессов при размещении на двух узлах и на одном. Пунктир соответствует равному времени}{figure.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.6}Разброс повторов}{12}{subsection.5.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Отдельные повторы для $N=256$. Точки показывают времена пяти повторов, горизонтальные отрезки --- медианы. В скобках указано число вычислительных узлов.}}{12}{figure.9}\protected@file@percent }
+\newlabel{fig:repeats}{{9}{12}{Отдельные повторы для $N=256$. Точки показывают времена пяти повторов, горизонтальные отрезки --- медианы. В скобках указано число вычислительных узлов}{figure.9}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.7}Корректность и погрешность}{13}{subsection.5.7}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Максимальная ошибка на слоях $1,\ldots  ,20$.}}{13}{figure.10}\protected@file@percent }
+\newlabel{fig:error}{{10}{13}{Максимальная ошибка на слоях $1,\ldots ,20$}{figure.10}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Вывод}{13}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {A}Время и ускорение для всех конфигураций MPI}{14}{appendix.A}\protected@file@percent }
+\newlabel{sec:all-results}{{A}{14}{Время и ускорение для всех конфигураций MPI}{appendix.A}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Время и ускорение при $L=1$.}}{14}{table.5}\protected@file@percent }
+\newlabel{tab:all-unit}{{5}{14}{Время и ускорение при $L=1$}{table.5}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Время и ускорение при $L=\pi $.}}{14}{table.6}\protected@file@percent }
+\newlabel{tab:all-pi}{{6}{14}{Время и ускорение при $L=\pi $}{table.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {B}Результаты OpenMP для опорных чисел потоков}{15}{appendix.B}\protected@file@percent }
+\newlabel{sec:openmp-results}{{B}{15}{Результаты OpenMP для опорных чисел потоков}{appendix.B}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {7}{\ignorespaces Время и ускорение OpenMP при $L=1$, режим SMT0.}}{15}{table.7}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {8}{\ignorespaces Время и ускорение OpenMP при $L=1$, режим SMT1.}}{15}{table.8}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {9}{\ignorespaces Время и ускорение OpenMP при $L=\pi $, режим SMT0.}}{16}{table.9}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {10}{\ignorespaces Время и ускорение OpenMP при $L=\pi $, режим SMT1.}}{16}{table.10}\protected@file@percent }
+\gdef \@abspage@last{17}

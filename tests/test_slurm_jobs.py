@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 import io
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import unittest
 from unittest.mock import patch
 
 import run_mpi_alpha
+import run_mpi_openmp_alpha
 import run_openmp_alpha
 import run_sequential_alpha
 import slurm_jobs
@@ -44,6 +46,8 @@ class SlurmJobsTests(unittest.TestCase):
         self.assertIn("#SBATCH --nodes=5", scripts[-1])
         self.assertIn("-n 240 -ppn 48", scripts[-1])
         self.assertIn("--px 8 --py 6 --pz 5", scripts[-1])
+        self.assertIn("--dims-pi", scripts[-1])
+        self.assertNotIn("--dims_pi", scripts[-1])
 
     def test_resource_limits(self):
         with self.assertRaises(ValueError):
@@ -55,6 +59,31 @@ class SlurmJobsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_mpi_alpha.build_job(32, 1, 49, False, px=7, py=7, pz=1)
 
+    def test_hybrid_sweep_and_binding(self):
+        runner = run_mpi_openmp_alpha
+        with patch.object(sys, "argv", ["runner", "--dry-run"]), redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(runner.main(), 0)
+        scripts = ["#!/bin/bash" + body for body in output.getvalue().split("#!/bin/bash")[1:]]
+        cases = list(product((32, 64, 128, 256, 512), (1, 2, 4, 8), (0, 1)))
+        self.assertEqual(len(scripts), len(cases))
+        for script, (n, processes, dims) in zip(scripts, cases):
+            with self.subTest(n=n, processes=processes, dims=dims):
+                subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+                self.assertIn(f"#SBATCH --job-name=alpha-{n}-nodes1-ppn{processes}-p{processes}-", script)
+                self.assertIn(f"-t4-mpi_openmp-smt0-dims_pi{dims}", script)
+                self.assertIn("#SBATCH --cpus-per-task=4\n", script)
+                self.assertIn("#SBATCH --hint=nomultithread\n", script)
+                self.assertIn("export OMP_NUM_THREADS=4\n", script)
+                self.assertIn("export OMP_PLACES=cores\n", script)
+                self.assertIn(f"-map-by core:4 -bind-to core:4 -n {processes} -ppn {processes}", script)
+                self.assertIn(f"--n {n} --steps 20", script)
+                self.assertEqual("--dims-pi" in script, bool(dims))
+
+        with patch.object(runner, "MPI_LAUNCHER", "srun"):
+            script = runner.build_job(128, (2, 2, 2), False)
+        self.assertIn("--ntasks=8 --ntasks-per-node=8 --cpus-per-task=4 --cpu-bind=cores", script)
+        self.assertIn("--kill-on-bad-exit=1 --mpi=pmi2", script)
+
     def test_srun_mpi_and_smt_options(self):
         script = run_sequential_alpha.build_job(32, True)
         self.assertIn("--dims-pi", script)
@@ -63,7 +92,8 @@ class SlurmJobsTests(unittest.TestCase):
             script = run_mpi_alpha.build_job(32, 2, 24, True, px=4, py=4, pz=3)
         self.assertIn("--mpi=pmi2", script)
         self.assertIn("--ntasks=48", script)
-        self.assertIn("--dims_pi", script)
+        self.assertIn("--dims-pi", script)
+        self.assertNotIn("--dims_pi", script)
         with patch.object(run_openmp_alpha, "USE_SMT", True):
             script = run_openmp_alpha.build_job(32, 96, False)
         self.assertIn("#SBATCH --hint=multithread", script)

@@ -1,0 +1,83 @@
+\section{Полные результаты MPI на «Альфе»}
+\label{sec:all-results}
+
+В каждой ячейке указаны медиана времени в секундах и ускорение
+$S=t_{\mathrm{seq}}/t_{\mathrm{MPI}}$. Погрешность для каждого
+размера сетки приведена в таблице~\ref{tab:baseline}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Время и ускорение при $L=1$.}
+    \label{tab:all-unit}
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular}{rrccccc}
+        \toprule
+        Узлов & $p$ & $N=32$ & $N=64$ & $N=128$ & $N=256$ & $N=512$\\
+        \midrule
+        \alphadata{results-0}
+    \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Время и ускорение при $L=\pi$.}
+    \label{tab:all-pi}
+    \small
+    \setlength{\tabcolsep}{3pt}
+    \begin{tabular}{rrccccc}
+        \toprule
+        Узлов & $p$ & $N=32$ & $N=64$ & $N=128$ & $N=256$ & $N=512$\\
+        \midrule
+        \alphadata{results-1}
+    \end{tabular}
+\end{table}
+
+\clearpage
+\section{Результаты OpenMP на «Альфе»}
+\label{sec:openmp-results}
+
+В каждой ячейке указаны медиана времени в секундах и ускорение
+$S$ относительно последовательной версии. Здесь $C$ --- число
+физических ядер, $p$ --- число потоков. Все числа потоков из обеих
+серий показаны на рисунках~\ref{fig:alpha-openmp-time} и~\ref{fig:alpha-openmp-speedup}.
+
+\newcommand{\openmptable}[3]{%
+    \begin{table}[!htbp]
+        \centering
+        \small
+        \setlength{\tabcolsep}{3pt}
+        \caption{Время и ускорение OpenMP при $L=#1$, режим SMT#3.}
+        \begin{tabular}{rrccccc}
+            \toprule
+            $C$ & $p$ & $N=32$ & $N=64$ & $N=128$ & $N=256$ & $N=512$\\
+            \midrule
+            \alphadata{openmp-results-#2-#3}
+        \end{tabular}
+    \end{table}%
+}
+
+\openmptable{1}{0}{0}
+\openmptable{1}{0}{1}
+
+\clearpage
+\openmptable{\pi}{1}{0}
+\openmptable{\pi}{1}{1}
+
+\clearpage
+\section{Малые сетки в MPI и MPI+OpenMP на «Альфе»}
+\label{app:alpha-small}
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Чистый MPI на сетках $32^3$ и $64^3$.}
+    \tablempi{$L=1$}{mpi-small-0}\hfill\tablempi{$L=\pi$}{mpi-small-1}
+\end{table}
+
+\begin{table}[!htbp]
+    \centering
+    \caption{MPI+OpenMP на сетках $32^3$ и $64^3$. $Q$~--- число OpenMP-потоков на MPI-процесс.}
+    \tablehybrid{$L=1$}{hybrid-small-0}\hfill\tablehybrid{$L=\pi$}{hybrid-small-1}
+\end{table}
+
+\clearpage

@@ -15,8 +15,9 @@ def build_job(*, version, n, dims_pi, project_dir, binary, output_dir,
               nodes=1, tasks_per_node=1, use_smt=False, mpi_launcher="hydra",
               process_dims=None):
     """Вернуть bash-задание; все пути передаются абсолютными."""
-    if version not in ("sequential", "openmp", "mpi"):
+    if version not in ("sequential", "openmp", "mpi", "mpi_openmp"):
         raise ValueError("Неизвестная версия решателя")
+    uses_mpi = version in ("mpi", "mpi_openmp")
     if min(n, repeats, threads, nodes, tasks_per_node) < 1 or n < 2:
         raise ValueError("Размер сетки >=2; ресурсы и повторы должны быть положительными")
     if steps < 0 or tau <= 0:
@@ -26,9 +27,9 @@ def build_job(*, version, n, dims_pi, project_dir, binary, output_dir,
     capacity = 96 if use_smt else 48
     if threads * tasks_per_node > capacity:
         raise ValueError("Запрошено слишком много CPU на узел")
-    if version != "mpi" and (nodes != 1 or tasks_per_node != 1):
+    if not uses_mpi and (nodes != 1 or tasks_per_node != 1):
         raise ValueError("Последовательная и OpenMP-версии используют один процесс на одном узле")
-    if version != "openmp" and threads != 1:
+    if version in ("sequential", "mpi") and threads != 1:
         raise ValueError("Последовательная и MPI-версии используют один поток на процесс")
     if mpi_launcher not in ("hydra", "srun"):
         raise ValueError("MPI_LAUNCHER должен быть 'hydra' или 'srun'")
@@ -41,7 +42,7 @@ def build_job(*, version, n, dims_pi, project_dir, binary, output_dir,
         raise ValueError("Уберите % из путей: Slurm использует его в шаблонах логов")
 
     processes = nodes * tasks_per_node
-    if version == "mpi":
+    if uses_mpi:
         if not isinstance(process_dims, (tuple, list)) or len(process_dims) != 3:
             raise ValueError("Для MPI обязательно задать PX, PY и PZ")
         if any(type(value) is not int or not 1 <= value <= 2147483647
@@ -53,17 +54,18 @@ def build_job(*, version, n, dims_pi, project_dir, binary, output_dir,
         if px > n + 1 or py > n or pz > n:
             raise ValueError("Разбиение MPI создаёт пустые блоки")
         resources = f"nodes{nodes}-ppn{tasks_per_node}-p{processes}-px{px}-py{py}-pz{pz}"
+        if version == "mpi_openmp":
+            resources += f"-t{threads}"
     else:
         cores = (threads + 1) // 2 if use_smt else threads
         resources = f"{cores}-{threads}"
     name = f"alpha-{n}-{resources}-{version}-smt{int(use_smt)}-dims_pi{int(dims_pi)}"
     params = [str(binary), "--n", str(n), "--steps", str(steps),
               "--tau", str(tau), "--log-level", "WARNING"]
-    if version == "mpi":
+    if uses_mpi:
         params += ["--px", str(px), "--py", str(py), "--pz", str(pz)]
     if dims_pi:
-        # У текущей последовательной версии флаг отличается от OpenMP.
-        params.append("--dims-pi" if version == "sequential" else "--dims_pi")
+        params.append("--dims_pi" if version == "openmp" else "--dims-pi")
 
     binding = "threads" if use_smt else "cores"
     packed_openmp = version == "openmp" and use_smt
@@ -73,18 +75,21 @@ def build_job(*, version, n, dims_pi, project_dir, binary, output_dir,
     srun = ["srun", f"--nodes={nodes}", f"--ntasks={processes}",
             f"--ntasks-per-node={tasks_per_node}", f"--cpus-per-task={cpus_per_task}",
             f"--cpu-bind={'none' if packed_openmp else binding}", "--kill-on-bad-exit=1"]
-    if version == "mpi" and mpi_launcher == "hydra":
-        launcher = ["mpiexec", "-launcher", "slurm", "-bind-to",
-                    "hwthread" if use_smt else "core", "-n", str(processes),
-                    "-ppn", str(tasks_per_node)]
+    if uses_mpi and mpi_launcher == "hydra":
+        rank_binding = "hwthread" if use_smt else "core"
+        launcher = ["mpiexec", "-launcher", "slurm"]
+        if version == "mpi_openmp":
+            rank_binding += f":{threads}"
+            launcher += ["-map-by", rank_binding]
+        launcher += ["-bind-to", rank_binding, "-n", str(processes), "-ppn", str(tasks_per_node)]
     else:
-        launcher = srun + ["--mpi=pmi2" if version == "mpi" else "--mpi=none"]
+        launcher = srun + ["--mpi=pmi2" if uses_mpi else "--mpi=none"]
     if packed_openmp:
         launcher += ["python3", str(Path(__file__).resolve()),
                      "--bind-openmp", "--threads", str(threads), "--"]
     command = shlex.join(launcher + params)
     output_prefix = shlex.quote(str(Path(output_dir) / name))
-    module_setup = "module load mpi/mpich/4.3.0\n" if version == "mpi" else ""
+    module_setup = "module load mpi/mpich/4.3.0\n" if uses_mpi else ""
     return f"""#!/bin/bash -l
 #SBATCH --job-name={name}
 #SBATCH --partition={shlex.quote(partition)}

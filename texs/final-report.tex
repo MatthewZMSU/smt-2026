@@ -1,0 +1,496 @@
+% From the repository root, build the data with build_final_report.py
+% and run pdflatex texs/final-report.tex twice.
+\documentclass[a4paper,12pt]{article}
+
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,longtable}
+\usepackage{listings}
+\usepackage[left=20mm,right=20mm,top=20mm,bottom=20mm]{geometry}
+\usepackage[section]{placeins}
+\usepackage[unicode,hidelinks]{hyperref}
+
+\lstset{
+    basicstyle=\small\ttfamily,
+    breaklines=true,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    frame=single
+}
+\setlength{\emergencystretch}{2em}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.14}
+\hypersetup{
+    bookmarksdepth=2,
+    pdftitle={Численное решение трёхмерного волнового уравнения. MPI+OpenMP и MPI+CUDA},
+    pdfauthor={Званцов Матвей Юрьевич}
+}
+
+\graphicspath{{texs/final-report-data/}}
+\newcommand{\data}[1]{\input{texs/final-report-data/#1.tex}}
+\newcommand{\diagram}[3]{%
+    \begin{figure}[!htbp]
+        \centering\includegraphics[width=#1\linewidth]{#2.pdf}
+        \caption{#3}\label{fig:#2}
+    \end{figure}%
+}
+\newcommand{\alphadata}[1]{\input{texs/mpi-alpha-data/#1.tex}}
+\newcommand{\seriesfigure}[3]{%
+    \begin{figure}[!htbp]
+        \centering
+        \includegraphics[width=\linewidth]{#1.pdf}
+        \caption{#2}
+        \label{#3}
+    \end{figure}%
+}
+\newcommand{\polusfigure}[3]{\seriesfigure{results/openmp/figures/#1}{#2}{#3}}
+\newcommand{\alphafigure}[3]{\seriesfigure{texs/mpi-alpha-data/#1}{#2}{#3}}
+\newcommand{\tablempi}[2]{%
+    \begin{minipage}[t]{0.483\linewidth}
+        \centering\small
+        \textbf{#1}\par\smallskip
+        \setlength{\tabcolsep}{3.5pt}
+        \begin{tabular}{rrrrr}
+            \toprule
+            $N_p$ & $N^3$ & $T$, с & $S$ & $\delta$\\
+            \midrule
+            \data{#2}
+        \end{tabular}
+    \end{minipage}%
+}
+\newcommand{\tablehybrid}[2]{%
+    \begin{minipage}[t]{0.483\linewidth}
+        \centering\small
+        \textbf{#1}\par\smallskip
+        \setlength{\tabcolsep}{3pt}
+        \renewcommand{\arraystretch}{1}
+        \begin{tabular}{rrrrrr}
+            \toprule
+            $N_p$ & $Q$ & $N^3$ & $T$, с & $S$ & $\delta$\\
+            \midrule
+            \data{#2}
+        \end{tabular}
+    \end{minipage}%
+}
+\data{facts}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\begin{center}
+    \textbf{\large Московский государственный университет имени М.\,В.~Ломоносова}
+
+    \vspace{5mm}
+    \textbf{Факультет вычислительной математики и кибернетики}
+
+    \vspace{15mm}
+    Компьютерный практикум по курсу\par
+    «Суперкомпьютерное моделирование и технологии»
+
+    \vspace{30mm}
+    {\LARGE\bfseries Численное решение трёхмерного волнового уравнения\par}
+
+    \vspace{8mm}
+    {\large Последовательная реализация, OpenMP и MPI\par
+    MPI+OpenMP и MPI+CUDA\par}
+
+    \vspace{3mm}
+    Кластеры «Альфа» и IBM Polus\par
+
+    \vspace{8mm}
+    Вариант 4
+\end{center}
+
+\vspace{20mm}
+\begin{flushright}
+    \textit{Работу выполнил}\par
+    студент 628 группы\par
+    Званцов Матвей Юрьевич
+
+    \bigskip
+    \textit{Преподаватель}\par
+    Попова Нина Николаевна
+\end{flushright}
+
+\vfill
+\begin{center}
+    Москва\par
+    2026 г.
+\end{center}
+\end{titlepage}
+\hypersetup{pageanchor=true}
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+\vspace{5mm}
+\noindent\textbf{Аннотация.}
+Для варианта 4 реализована явная разностная схема трёхмерного волнового
+уравнения. Гибридная версия MPI+OpenMP сравнена с чистым MPI на «Альфе»
+по 200 гибридным запускам. На IBM Polus выполнено 42 замера MPI+CUDA
+на одной и двух GPU. При $N=512$ версия MPI+OpenMP достигает
+ускорения $14{,}89$ относительно последовательной версии. Для $N=864$
+переход на две GPU ускоряет расчёт слоёв в $1{,}88$ раза.
+
+\clearpage
+\section{Математическая постановка и численный метод}
+
+В области $\Omega=[0,L_x]\times[0,L_y]\times[0,L_z]$ решается задача
+\[
+ u_{tt}=\Delta u, \qquad u|_{t=0}=\varphi,\qquad u_t|_{t=0}=0.
+\]
+На плоскостях $x=0,L_x$ заданы однородные условия Дирихле. По осям $y$ и $z$
+значения функции и её соответствующей производной периодичны.
+Для проверки варианта 4 используется аналитическое решение
+\[
+ \begin{aligned}
+ u_{\mathrm{an}}(x,y,z,t)&=
+ \sin\frac{3\pi x}{L_x}\,\sin\frac{2\pi y}{L_y}\,\sin\frac{2\pi z}{L_z}
+ \,\cos(\omega t+4\pi),\\
+ \omega &= \pi\sqrt{9/L_x^2+4/L_y^2+4/L_z^2}.
+ \end{aligned}
+\]
+Функция $\varphi$ равна $u_{\mathrm{an}}(x,y,z,0)$.
+Во всех сериях использованы кубы со стороной $L=1$ и $L=\pi$.
+
+Шаги сетки равны $h_d=L_d/N$ по каждой оси $d$ и $\tau$ по времени.
+Размер сетки обозначается $N^3$. С учётом границ расчёт включает
+$(N+1)^3$ узлов. На внутренних узлах применяется
+семиточечный оператор
+\[
+ (\Delta_h u)_{ijk}=
+ \frac{u_{i-1,j,k}-2u_{ijk}+u_{i+1,j,k}}{h_x^2}
+ +\frac{u_{i,j-1,k}-2u_{ijk}+u_{i,j+1,k}}{h_y^2}
+ +\frac{u_{i,j,k-1}-2u_{ijk}+u_{i,j,k+1}}{h_z^2}.
+\]
+При $u^0=\varphi$ и нулевой начальной скорости слои вычисляются по формулам
+\[
+ u^1=u^0+\frac{\tau^2}{2}\Delta_hu^0,\qquad
+ u^{n+1}=2u^n-u^{n-1}+\tau^2\Delta_hu^n,\qquad 1\le n<K.
+\]
+Явная схема удовлетворяет условию
+$\tau^2(h_x^{-2}+h_y^{-2}+h_z^{-2})\le 1$ во всех представленных сериях.
+На периодических осях крайние значения совпадают, а для разностного
+шаблона соседями крайних индексов служат узлы $N-1$ и $1$.
+
+\subsection{Метрики погрешности}
+Пусть $e^n_{ijk}=u^n_{ijk}-u_{\mathrm{an}}(x_i,y_j,z_k,n\tau)$
+и $M=(N+1)^3$. На каждом слое по всем узлам вычисляются
+\[
+    \delta_n=\max_{i,j,k}|e^n_{ijk}|,\qquad
+    \mathrm{MAE}_n=\frac{1}{M}\sum_{i,j,k}|e^n_{ijk}|,\qquad
+    \mathrm{RMSE}_n=\sqrt{\frac{1}{M}\sum_{i,j,k}(e^n_{ijk})^2}.
+\]
+В итоговых таблицах $\delta=\max_{0\le n\le K}\delta_n$.
+Если выполнено несколько повторов, приведён максимум также по повторам.
+
+\clearpage
+\section{Программная реализация}
+
+\subsection{Последовательный код, OpenMP и MPI}
+Последовательный решатель обходит узлы вложенными циклами и хранит три
+слоя для перестановки буферов между шагами. В OpenMP независимые
+итерации распределяются между потоками. При обработке погрешности
+используются редукции по максимуму и суммам.
+
+В MPI область разбивается на блоки $P_x\times P_y\times P_z$.
+Число MPI-процессов обозначается $N_p$. Каждый процесс хранит локальный
+блок и буферы граней. \verb|MPI_Isend| запускает передачу
+грани, \verb|MPI_Recv| принимает данные соседа, а \verb|MPI_Waitall|
+завершает отправки перед повторным использованием буферов. \verb|MPI_Reduce|
+определяет максимальное время по процессам и глобальные метрики ошибки.
+
+\subsection{MPI+OpenMP}
+Гибридная версия сохраняет разбиение области и обмены MPI.
+Внешний цикл по $x$ распараллеливается директивой \verb|#pragma omp parallel for|
+при вычислении каждого слоя. Потоки записывают в разные части выходного
+слоя. Погрешности сначала сводятся среди потоков
+директивами \verb|reduction(max:...)| и \verb|reduction(+:...)|.
+После завершения параллельной области выполняется глобальная редукция MPI.
+Вызовы MPI выполняет главный поток в режиме \verb|MPI_THREAD_FUNNELED|.
+
+\subsection{MPI+CUDA}
+Вычисления ведутся в двойной точности. На каждую GPU приходится один
+MPI-процесс.
+В памяти устройства находятся три слоя и компактные массивы
+аналитических множителей. Начальный, первый и последующие слои
+формируются собственными CUDA-ядрами. При вычислении новых значений
+соседние CUDA-потоки обращаются к соседним элементам по индексу $z$.
+
+Ядра упаковки собирают граничные плоскости. Грани проходят через
+закреплённые буферы памяти хоста с копированием GPU\,$\to$\,CPU и
+CPU\,$\to$\,GPU. Вычисление погрешности сводит значения внутри warp
+обменом регистров через \verb|__shfl_down_sync|. На CPU передаются
+частичные результаты, которые суммируются локально и участвуют в MPI-редукции.
+Перед обновлением слоя программа дожидается завершения неблокирующих
+отправок через \verb|MPI_Waitall|.
+
+\clearpage
+\input{texs/final-report-parts/polus-openmp}
+\input{texs/final-report-parts/alpha-mpi}
+
+\clearpage
+\section{MPI+CUDA на IBM Polus}
+
+\subsection{Параметры, время и погрешность}
+Расчёты выполнены на одной и двух Tesla P100 одного узла. На каждую GPU
+приходится один MPI-процесс. При двух GPU область разбивается вдоль $x$
+на два блока ($2\times1\times1$).
+Для обеих геометрий использованы $\tau=0{,}0005$ и $K=10$ или $20$.
+Стандартные размеры $128$, $256$, $512$ дополнены $N=864$ на одной
+и двух GPU и $N=1088$ на двух GPU.
+
+В таблице~\ref{tab:cuda-main} $T$ --- сумма времён обмена и расчёта
+по слоям. Для каждого слоя берётся максимальное время по MPI-процессам.
+$T_{\mathrm{real}}$ --- полное время выполнения, включая запуск программы.
+Доля занятой памяти указана для наиболее загруженной GPU.
+Результаты для $K=10$ и $K=20$ с разбивкой по этапам приведены
+в приложении~\ref{app:cuda}.
+
+\begin{table}[!htbp]
+    \centering\small
+    \caption{MPI+CUDA при $K=20$ на IBM Polus. Время, погрешность и доля
+    занятой памяти наиболее загруженной GPU}
+    \label{tab:cuda-main}
+    \begin{tabular}{rrrrrrr}
+        \toprule
+        $N^3$ & $L$ & GPU & $T$, с & $T_{\mathrm{real}}$, с &
+        $\delta$ & Память, \%\\
+        \midrule
+        \data{cuda-main}
+    \end{tabular}
+\end{table}
+
+На сетках $N=864$ с одной GPU и $N=1088$ с двумя GPU на наиболее
+загруженной карте занято около $14{,}6$~ГиБ, или $91{,}6\%$ памяти.
+При $N=864$ на двух GPU каждая карта использует около $46\%$ памяти.
+
+\clearpage
+\subsection{Масштабирование от одной GPU к двум}
+Ускорение $S_{1/2}=T_{1\mathrm{GPU}}/T_{2\mathrm{GPU}}$ и эффективность
+$E_{1/2}=S_{1/2}/2$ вычислены при одинаковых $N$, $L$, $K$ и $\tau$.
+На $N=128$ ускорение вычислительной части составляет $1{,}02$--$1{,}04$,
+а полное время увеличивается с $0{,}56$--$0{,}58$ до $0{,}64$--$0{,}66$~с.
+На $N=864$ расчёт слоёв ускоряется с $1{,}11$ до $0{,}59$~с
+для обеих геометрий. Эффективность двух GPU близка к $94\%$.
+Отношение полных времён составляет $1{,}56$ при $L=1$
+и $1{,}39$ при $L=\pi$.
+
+\diagram{1}{cuda-scaling}{Время расчёта слоёв, ускорение и эффективность
+двух GPU относительно одной при $K=20$}
+
+\subsection{Вклад вычислений и обменов}
+На $N=864$, $L=1$ переход с одной GPU на две снижает суммарное время
+обновления слоёв с $0{,}996$ до $0{,}499$~с и время вычисления погрешности на GPU
+с $0{,}251$ до $0{,}124$~с. Для двух GPU копирование граней в обе
+стороны занимает в сумме около $0{,}040$~с, MPI-обмен граней ---
+$0{,}034$~с. При одной GPU MPI-процесс пересылает периодические грани
+самому себе. Инициализация занимает около $0{,}27$--$0{,}29$~с.
+На малых сетках затраты на запуск и завершение заметно влияют на полное
+время расчёта.
+
+Для каждой фазы в приложении приведена сумма максимальных времён по
+процессам на отдельных слоях. Максимумы разных фаз могут приходиться
+на разные процессы. Полное время измерялось отдельно.
+У последовательной версии на Polus измерено время вычисления слоёв.
+
+\clearpage
+\subsection{Сопоставление с последовательной программой на Polus}
+В таблице~\ref{tab:historic-cpu} сопоставлено время вычисления слоёв
+последовательной программы из раздела~\ref{sec:polus-openmp} и MPI+CUDA.
+При $N=128,256,512$ и $K=20$ число обновлений одинаково.
+Шаг по времени равен $0{,}001$ у последовательной версии и $0{,}0005$
+у CUDA. Отношения времён относятся к расчётам с разными
+конечными моментами модельного времени. Для $N=864$ и $N=1088$
+в работе представлены только замеры GPU.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Сравнение времени последовательной версии и MPI+CUDA при разных $\tau$}
+    \label{tab:historic-cpu}
+    \begin{tabular}{rcrrr}
+        \toprule
+        $N$ & Геометрия & $T_{\mathrm{seq}}$, с &
+        $T_{\mathrm{seq}}/T_{1\mathrm{GPU}}$ & $T_{\mathrm{seq}}/T_{2\mathrm{GPU}}$\\
+        \midrule
+        \data{cuda-historic-cpu}
+    \end{tabular}
+\end{table}
+
+\diagram{0.88}{cuda-historic-cpu}{Отношение времён последовательного
+расчёта ($\tau=0{,}001$) и MPI+CUDA ($\tau=0{,}0005$) при $K=20$}
+
+\clearpage
+\subsection{Проверка корректности CUDA}
+Для $N=32$, $L=1$, $K=3$ и $\tau=0{,}0005$ сравнили погрешности
+MPI и MPI+CUDA на всех четырёх слоях. Максимальная погрешность, MAE и
+RMSE совпали в пределах относительного допуска $6\cdot10^{-6}$
+и абсолютного допуска $10^{-12}$.
+При одинаковых параметрах CUDA-расчёта сравнили метрики между повторами
+и между конфигурациями с одной и двумя GPU. Максимальное абсолютное
+расхождение составило \CudaErrorDifference.
+
+\section{Выводы}
+На Polus для $N=512$ и 40 потоков ускорение OpenMP относительно
+последовательной программы составило $30{,}65$ и $29{,}93$ для двух
+геометрий. На «Альфе» чистый MPI при 240 процессах на пяти узлах
+достиг ускорения $65{,}46$ и $68{,}60$ на той же сетке. Для сеток
+до $N=128$ лучшие времена MPI получены на одном узле.
+
+На «Альфе» гибридная реализация выигрывает у чистого MPI при равном
+числе ядер в нескольких конфигурациях малых сеток. Для $N\ge128$ во
+всех проверенных парах быстрее чистый MPI. На Polus эффективность
+двух GPU растёт с размером сетки. Для $N=864$ удвоение числа устройств
+почти вдвое сокращает расчёт слоёв, а выигрыш по полному времени ниже
+из-за постоянных затрат запуска. Большая сетка $N=1088$ загружает
+память двух GPU примерно на $92\%$ на карту.
+
+\section{Воспроизводимость}
+\label{sec:reproduce}
+Последовательная версия и OpenMP для Polus собираются из корня проекта.
+\begin{lstlisting}[language=bash]
+make sequential openmp
+python3 run_sequential.py
+python3 run_openmp.py
+\end{lstlisting}
+Файлы гибридных решателей --- \path{mpi_openmp_solver.cpp} и \path{mpi_cuda_solver.cu}.
+
+На «Альфе» используются модуль \path{mpi/mpich/4.3.0}, цель
+\verb|make mpi_openmp| и скрипт \path{run_mpi_openmp_alpha.py}.
+На Polus после загрузки окружения SMPI CUDA-версия собирается командой
+\begin{lstlisting}[language=bash]
+OMPI_CC=gcc make mpi_cuda ARCH=sm_60 HOST_COMP=mpicc
+\end{lstlisting}
+CUDA-серия подаётся через \path{run_mpi_cuda.py} с параметрами
+\verb|--only cuda| и \verb|--steps 10| или \verb|--steps 20|.
+Для построения таблиц и графиков используется \path{build_final_report.py}.
+Постановка задачи и требования к расчётам приведены в \path{task2.pdf}
+и \path{Task_GPU_2026.pdf}.
+
+\clearpage
+\appendix
+\section{Опорные конфигурации OpenMP на IBM Polus}
+\label{app:polus-openmp}
+
+\begingroup
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{3pt}
+\renewcommand{\arraystretch}{0.96}
+\data{polus-openmp-unit}
+\clearpage
+\data{polus-openmp-pi}
+\endgroup
+
+\clearpage
+\input{texs/final-report-parts/alpha-tables}
+\section{Полные таблицы MPI+CUDA}
+\label{app:cuda}
+
+Номера замеров одинаковы во всех таблицах приложения.
+$T_{\mathrm{wall}}$ --- полное время по внутреннему таймеру
+MPI-процесса с рангом 0. $T_{\mathrm{real}}$ измерено внешним таймером.
+
+\setlength{\tabcolsep}{3pt}
+\setlength{\LTcapwidth}{\linewidth}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{3pt}
+\renewcommand{\arraystretch}{0.96}
+\small
+\begin{longtable}{rrrrrrrrr}
+    \caption{Время и погрешность MPI+CUDA}\\
+    \toprule
+    Замер & $N$ & $L$ & $K$ & GPU & $T$, с & $T_{\mathrm{wall}}$, с &
+    $T_{\mathrm{real}}$, с & $\delta$\\
+    \midrule
+    \endfirsthead
+    \multicolumn{9}{@{}l}{\small Время и погрешность MPI+CUDA. Продолжение}\\
+    \toprule
+    Замер & $N$ & $L$ & $K$ & GPU & $T$, с & $T_{\mathrm{wall}}$, с &
+    $T_{\mathrm{real}}$, с & $\delta$\\
+    \midrule
+    \endhead
+    \bottomrule
+    \endfoot
+    \data{cuda-all-times}
+\end{longtable}
+\normalsize
+
+\clearpage
+В таблице~\ref{tab:cuda-compute} приведены суммарные времена по слоям.
+Столбец «Слой» включает расчёт начального, первого и последующих слоёв.
+«Ошибка» --- вычисление погрешности на GPU. «Уп.» и «Расп.» обозначают
+упаковку, распаковку и локальное копирование граней. GPU$\to$CPU
+и CPU$\to$GPU --- копирование граней между устройством и хостом.
+Столбец «MPI» включает обмен гранями и ожидание завершения передачи.
+
+\small
+\begin{longtable}{rrrrrrrr}
+    \caption{Ядра вычислений и обмен гранями, мс}\label{tab:cuda-compute}\\
+    \toprule
+    Замер & Слой & Ошибка & Уп. & Расп. & GPU$\to$CPU & CPU$\to$GPU & MPI\\
+    \midrule
+    \endfirsthead
+    \multicolumn{8}{@{}l}{\small Ядра и обмен гранями. Продолжение}\\
+    \toprule
+    Замер & Слой & Ошибка & Уп. & Расп. & GPU$\to$CPU & CPU$\to$GPU & MPI\\
+    \midrule
+    \endhead
+    \bottomrule
+    \endfoot
+    \data{cuda-computation}
+\end{longtable}
+\normalsize
+
+\clearpage
+В таблице~\ref{tab:cuda-other} собраны копирование частичных
+метрик на хост, локальная редукция ошибок на CPU, глобальная
+редукция MPI и барьер. Последний столбец содержит сумму полных
+времён слоёв вместе с барьерами и вычислением ошибок.
+
+\small
+\begin{longtable}{rrrrrr}
+    \caption{Редукции, синхронизация и полное время слоёв, мс}\label{tab:cuda-other}\\
+    \toprule
+    Замер & Метрики GPU$\to$CPU & Редукция CPU & Редукция MPI & Барьер & Слои целиком\\
+    \midrule
+    \endfirsthead
+    \multicolumn{6}{@{}l}{\small Редукции, синхронизация и время слоёв. Продолжение}\\
+    \toprule
+    Замер & Метрики GPU$\to$CPU & Редукция CPU & Редукция MPI & Барьер & Слои целиком\\
+    \midrule
+    \endhead
+    \bottomrule
+    \endfoot
+    \data{cuda-other}
+\end{longtable}
+\normalsize
+
+\clearpage
+В таблице~\ref{tab:cuda-run} время инициализации включает создание
+контекста CUDA, выделение памяти и загрузку аналитических множителей.
+Загрузка также приведена отдельно. Очистка включает освобождение
+памяти и сброс контекста GPU. Времена завершения MPI и записи результатов
+измерены в процессе с рангом 0.
+
+\small
+\begin{longtable}{rrrrrr}
+    \caption{Инициализация, завершение и запись результатов MPI+CUDA, мс}\label{tab:cuda-run}\\
+    \toprule
+    Замер & Инициализация & Множители CPU$\to$GPU & Очистка GPU & Завершение MPI & Запись\\
+    \midrule
+    \endfirsthead
+    \multicolumn{6}{@{}l}{\small Инициализация и завершение. Продолжение}\\
+    \toprule
+    Замер & Инициализация & Множители CPU$\to$GPU & Очистка GPU & Завершение MPI & Запись\\
+    \midrule
+    \endhead
+    \bottomrule
+    \endfoot
+    \data{cuda-run}
+\end{longtable}
+\normalsize
+
+\end{document}
